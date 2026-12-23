@@ -4,12 +4,20 @@ Web designer for Mibro Watch Lite 3 watch faces. Zig server, one HTML page, C fa
 
 ## Map
 
-- `main.zig`: web server, `POST /build`, face compile, zip
-- `web/index.html`: designer page; every element becomes images or arcs; `compile()` must match the `el_t` table in `face/face.c`
-- `face/face.c`, `face/face.ld`: code that runs on the watch
-- `import_face.py`: emulates a stock face and turns it into an editable design (needs `../dump/tools/venv` with unicorn and pillow)
-- `deploy.sh`: push a built zip to the Android phone
-- `docs/abi.md`: inferred face ABI
+```
+src/       Zig server: main.zig, server.zig (routes), face.zig (compile + zip),
+           stock.zig (dumped dials), process.zig
+face/      C runtime that runs on the watch, and its linker script
+web/       designer: index.html, styles.css, js/{dom,model,render,export,
+           panels,presets,editor,dialogs,app}.js (classic scripts, loaded in that order)
+tools/     import_face.py (stock face to layers), emulator.py (ARM emulation)
+scripts/   deploy.sh (push a built zip to the Android phone)
+docs/      abi.md, the inferred face ABI
+```
+
+- `compile()` in `web/js/export.js` must match the `el_t` table in `face/face.c`.
+- A new web file needs a row in `assets` (`src/server.zig`) and in `build.zig`.
+- The stock importer needs `../dump/tools/venv` (`pip install -r tools/requirements.txt`).
 
 Vendor dial files live in `../dump/` and are never committed.
 
@@ -24,7 +32,7 @@ Zig 0.17.1 (`~/.zvm/bin/zig` when `zig` is not on PATH). Needs `zip` and `unzip`
 ## Standing rules
 
 Language and Git
-- Commit messages, PR titles, bodies, comments and branch names are English. Only `docs/` is Vietnamese.
+- Commit messages, PR titles, bodies, comments and branch names are English. Everything in the repo, `docs/` included, is English.
 - `type(scope): imperative`, subject <= 72 chars, body wrapped at 72. PR body sections: Summary / Changes / Verification / Not verified.
 - `lint_git_msg.py` must exit 0 before commit, push or PR. It rejects the words `claude` and `hermes` anywhere in a message.
 - Author is the user's git identity. No agent attribution, no Co-Authored-By.
@@ -52,7 +60,7 @@ UI
 
 - Install a face on a watch without the user's approval (bootloop risk).
 - Commit vendor files (`*.zip`, `*.bin`, `*.so`).
-- Add a firmware call to `face/face.c` without adding it to `allowed` in `main.zig`, or use one no stock face imports.
+- Add a firmware call to `face/face.c` without adding it to `allowed` in `src/face.zig`, or use one no stock face imports.
 
 ## Adaptations
 
@@ -60,7 +68,7 @@ UI
 - A.scope | scopes `face web server build deploy docs` | history has none; top-level files
 - A.lint | messages avoid the words `claude` and `hermes` | line 19 of the linter; copy kept identical
 - C | database rules kept as a single conditional line | no DB in the repo
-- D | install procedure targets a watch through Android, no server or CI | `deploy.sh`
+- D | install procedure targets a watch through Android, no server or CI | `scripts/deploy.sh`
 - I | `zig build` steps instead of `make` | `build.zig`
 
 ## Skills

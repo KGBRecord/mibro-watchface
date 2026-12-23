@@ -7,7 +7,7 @@ description: Use before claiming done. Runs tests and UI checks.
 
 Zig is 0.17.1 (`~/.zvm/bin/zig` when `zig` is not on PATH).
 
-1. `zig build test`: builds a face from the default design in `web/index.html` and checks CRC and input rejection.
+1. `zig build test`: builds a face with every element type and checks CRC and input rejection.
 2. `zig build`.
 3. `zig build run`, then drive `http://127.0.0.1:8360` in a headed browser at 1440 and 390 wide: drag, arrow keys, add and delete, layer order, presets, Build and download. Save screenshots; check console errors.
 4. `unzip -t` on the downloaded zip.

@@ -4,7 +4,7 @@ A repo `CONTRIBUTING` or PR template wins over this file.
 
 ## 1. Language
 
-- Commit messages, PR titles, PR bodies, PR/issue comments, branch names, code comments outside Vietnamese-only files: **English**. Only files under `docs/` are Vietnamese.
+- Commit messages, PR titles, PR bodies, PR/issue comments, branch names, code comments, `docs/`: **English**.
 - Vietnamese is allowed only as a quoted identifier from data/UI, in backticks, never as prose.
 - Write English the first time, even when the chat is Vietnamese. Fixing it later costs a `gh pr edit` or a history rewrite.
 
@@ -66,9 +66,10 @@ History has no scopes yet; these come from the top-level modules.
 |-------|------|
 | `face` | `face/` |
 | `web` | `web/` |
-| `server` | `main.zig` |
+| `server` | `src/` |
 | `build` | `build.zig`, `build.zig.zon` |
-| `deploy` | `deploy.sh` |
+| `deploy` | `scripts/` |
+| `tools` | `tools/` |
 | `docs` | `docs/`, `README.md` |
 
 Add a scope only when none fits.

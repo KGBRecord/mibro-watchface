@@ -4,3 +4,4 @@ zig-out/
 *.bin
 *.so
 *.o
+__pycache__/

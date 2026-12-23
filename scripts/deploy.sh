@@ -1,6 +1,6 @@
 #!/bin/sh
-# ./deploy.sh <zip>   overwrite the matching dial in the Mibro Fit cache
-# Roll back: ./deploy.sh ../dump/dial/15413_1_dial.zip
+# ./scripts/deploy.sh <zip>   overwrite the matching dial in the Mibro Fit cache
+# Roll back: ./scripts/deploy.sh ../dump/dial/15413_1_dial.zip
 # Then in the app: open that face, delete it, tap Installation.
 set -eu
 f=${1:?missing zip file}
