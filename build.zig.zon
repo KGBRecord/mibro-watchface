@@ -1,0 +1,7 @@
+.{
+    .name = .mibro_watchface,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.1",
+    .paths = .{""},
+    .fingerprint = 0xf55394264c5961a1,
+}

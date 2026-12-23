@@ -1,106 +1,291 @@
 <!doctype html>
 <html lang="vi">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
-<title>Mibro face designer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Mibro Face Studio</title>
 <style>
-  body { font: 14px system-ui; background: #16161a; color: #eee; display: flex; gap: 24px; flex-wrap: wrap; padding: 24px }
-  canvas { border-radius: 50%; touch-action: none; width: 360px; height: 360px }
-  form { display: grid; gap: 8px; align-content: start; min-width: 240px }
-  label { display: flex; justify-content: space-between; gap: 12px }
-  input[type=number] { width: 80px }
+  :root { --bg:#101013; --panel:#18181d; --line:#2c2c34; --text:#ececf1; --dim:#9a9aa6; --pink:#ff6ab0 }
+  * { box-sizing:border-box }
+  body { margin:0; height:100vh; display:grid; grid-template-rows:56px 1fr; background:var(--bg); color:var(--text); font:14px/1.4 system-ui }
+  header { display:flex; align-items:center; gap:12px; padding:0 16px; border-bottom:1px solid var(--line); background:var(--panel) }
+  header h1 { font-size:15px; margin:0 8px 0 0 }
+  #status { margin-left:auto; color:var(--dim) }
+  main { display:grid; grid-template-columns:260px 1fr 280px; min-height:0 }
+  aside { background:var(--panel); padding:16px; overflow:auto; border-right:1px solid var(--line) }
+  aside:last-child { border:0; border-left:1px solid var(--line) }
+  h2 { font-size:12px; color:var(--dim); margin:0 0 8px; font-weight:600 }
+  section + section { margin-top:24px }
+  button, input { font:inherit; color:inherit; background:#22222a; border:1px solid var(--line); border-radius:6px; min-height:32px }
+  button { padding:4px 10px; cursor:pointer }
+  button:hover:not(:disabled) { border-color:var(--pink) }
+  button:disabled { opacity:.4; cursor:default }
+  button.primary, button[aria-pressed=true] { background:var(--pink); border-color:var(--pink); color:#1a0010; font-weight:600 }
+  :focus-visible { outline:2px solid var(--pink); outline-offset:2px }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+  ol { list-style:none; margin:0; padding:0 }
+  li { display:flex; gap:4px; margin-bottom:4px }
+  li button:first-child { flex:1; text-align:left }
+  #stage { display:flex; flex-direction:column; align-items:center; gap:16px; padding:24px; overflow:auto }
+  canvas { width:360px; max-width:100%; aspect-ratio:1; height:auto; flex:none; border-radius:50%; box-shadow:0 0 0 10px #26262e, 0 0 0 11px var(--line); touch-action:none }
+  canvas.big { width:720px; max-width:none }
+  label { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px }
+  input[type=number] { width:96px; padding:0 8px }
+  input[type=color] { width:96px; padding:2px }
+  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; max-width:420px; padding:20px }
+  dialog::backdrop { background:#000a }
+  dialog menu { display:flex; justify-content:flex-end; gap:8px; margin:16px 0 0; padding:0 }
+  @media (max-width:860px) {
+    body { height:auto; grid-template-rows:auto 1fr }
+    header { flex-wrap:wrap; padding:12px }
+    main { grid-template-columns:1fr }
+    #stage { order:-1 }
+    aside, aside:last-child { border:0; border-top:1px solid var(--line) }
+  }
 </style>
-<canvas id="c" width="360" height="360" tabindex="0" aria-label="Xem trước mặt đồng hồ. Phím mũi tên để dời phần tử đang chọn."></canvas>
-<form onsubmit="return false">
-  <label>Nền <input type="color" id="background"></label>
-  <label>Phần tử <select id="sel"></select></label>
-  <label>X <input type="number" id="x" min="0" max="359"></label>
-  <label>Y <input type="number" id="y" min="0" max="359"></label>
-  <label>Rộng <input type="number" id="w" min="1" max="360"></label>
-  <label>Cao <input type="number" id="h" min="1" max="360"></label>
-  <label>Bo góc <input type="number" id="radius" min="0" max="180"></label>
-  <label>Màu <input type="color" id="color"></label>
-  <button type="button" id="add">Thêm khối</button>
-  <button type="button" id="del">Xoá phần tử</button>
-  <button type="button" id="build">Build zip</button>
-  <output id="msg" role="status"></output>
-</form>
+<header>
+  <h1>Mibro Face Studio</h1>
+  <input id="name" value="Mặt của tôi" aria-label="Tên mặt đồng hồ">
+  <span id="status" role="status">Chưa build</span>
+  <button class="primary" id="build">Build zip</button>
+</header>
+<main>
+  <aside aria-label="Thư viện và lớp">
+    <section><h2>Thêm phần tử</h2><div class="grid" id="lib"></div></section>
+    <section><h2>Chưa hỗ trợ</h2><div class="grid" id="soon"></div></section>
+    <section><h2>Lớp <span id="count"></span></h2><ol id="layers"></ol></section>
+  </aside>
+  <div id="stage">
+    <div role="group" aria-label="Thu phóng"><button id="z1" aria-pressed="true">1x</button> <button id="z2" aria-pressed="false">2x</button></div>
+    <canvas id="c" width="720" height="720" tabindex="0" aria-label="Xem trước. Kéo để dời, phím mũi tên dời 1 pixel, Shift 10 pixel, Delete để xoá."></canvas>
+    <span id="hint" style="color:var(--dim)"></span>
+  </div>
+  <aside aria-label="Thuộc tính">
+    <section id="props"><h2>Phần tử đang chọn</h2>
+      <label>X <input type="number" id="x" min="0" max="359"></label>
+      <label>Y <input type="number" id="y" min="0" max="359"></label>
+      <label>Rộng <input type="number" id="w" min="1" max="360"></label>
+      <label>Cao <input type="number" id="h" min="1" max="360"></label>
+      <label>Bo góc <input type="number" id="radius" min="0" max="180"></label>
+      <label>Màu <input type="color" id="color"></label>
+    </section>
+    <section><h2>Mặt đồng hồ</h2><label>Màu nền <input type="color" id="background"></label></section>
+    <section><h2>Mẫu sẵn</h2><div class="grid" id="presets"></div></section>
+  </aside>
+</main>
+<dialog id="dlg" aria-labelledby="dt"><h3 id="dt" style="margin-top:0"></h3><div id="db"></div><menu id="dm"></menu></dialog>
+<script type="application/json" id="default">
+{
+ "background": "#000000",
+ "elements": [
+  {
+   "type": 1,
+   "x": 38,
+   "y": 125,
+   "w": 56,
+   "h": 110,
+   "color": "#ffffff",
+   "radius": 5
+  },
+  {
+   "type": 2,
+   "x": 104,
+   "y": 125,
+   "w": 56,
+   "h": 110,
+   "color": "#ffffff",
+   "radius": 5
+  },
+  {
+   "type": 3,
+   "x": 200,
+   "y": 125,
+   "w": 56,
+   "h": 110,
+   "color": "#ff6ab0",
+   "radius": 5
+  },
+  {
+   "type": 4,
+   "x": 266,
+   "y": 125,
+   "w": 56,
+   "h": 110,
+   "color": "#ff6ab0",
+   "radius": 5
+  },
+  {
+   "type": 0,
+   "x": 174,
+   "y": 155,
+   "w": 12,
+   "h": 12,
+   "color": "#ff6ab0",
+   "radius": 6
+  },
+  {
+   "type": 0,
+   "x": 174,
+   "y": 193,
+   "w": 12,
+   "h": 12,
+   "color": "#ff6ab0",
+   "radius": 6
+  },
+  {
+   "type": 5,
+   "x": 158,
+   "y": 265,
+   "w": 44,
+   "h": 20,
+   "color": "#ffffff",
+   "radius": 0
+  }
+ ]
+}
+</script>
 <script>
 const $ = id => document.getElementById(id), ctx = $('c').getContext('2d');
 const NAMES = ['Khối', 'Giờ (chục)', 'Giờ (đơn vị)', 'Phút (chục)', 'Phút (đơn vị)', 'Ngày/tháng'];
 const MASK = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+const SIZE = [[60,12],[56,110],[56,110],[56,110],[56,110],[44,20]];
 const FIELDS = ['x', 'y', 'w', 'h', 'radius', 'color'];
-let design, cur = 0, drag;
+const base = () => JSON.parse($('default').textContent);
+let design = base(), cur = 0, drag, guides = [];
+
+const el = (tag, props) => Object.assign(document.createElement(tag), props);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v) || 0));
 
 function rect(x, y, w, h, r, color) {
   ctx.fillStyle = color; ctx.beginPath();
   ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); ctx.fill();
 }
 function draw() {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
   rect(0, 0, 360, 360, 0, design.background);
   const now = new Date(), two = n => String(n).padStart(2, '0');
   const time = two(now.getHours()) + two(now.getMinutes());
-  design.elements.forEach((e, i) => {
+  for (const e of design.elements) {
     if (e.type === 0) rect(e.x, e.y, e.w, e.h, e.radius, e.color);
-    else if (e.type < 5) {  // cùng công thức với digit() trong face.c
-      const t = Math.trunc(e.w / 5), half = Math.trunc(e.h / 2), ht = Math.trunc(t / 2), {w, h} = e;
-      [[ht,0,w-t,t], [w-t,ht,t,half-t], [w-t,half+ht,t,half-t], [ht,h-t,w-t,t],
-       [0,half+ht,t,half-t], [0,ht,t,half-t], [ht,half-ht,w-t,t]].forEach((b, s) => {
+    else if (e.type < 5) {  // cùng công thức và phép chia nguyên với digit() trong face.c
+      const {w, h} = e, t = Math.trunc(w / 5), half = Math.trunc(h / 2), a = Math.trunc(t / 2);
+      [[a,0,w-t,t], [w-t,a,t,half-t], [w-t,half+a,t,half-t], [a,h-t,w-t,t],
+       [0,half+a,t,half-t], [0,a,t,half-t], [a,half-a,w-t,t]].forEach((b, s) => {
         ctx.globalAlpha = MASK[time[e.type - 1]] >> s & 1 ? 1 : 30 / 255;
         rect(e.x + b[0], e.y + b[1], b[2], b[3], e.radius, e.color);
       });
       ctx.globalAlpha = 1;
-    } else {  // font trên đồng hồ khác, đây chỉ là vị trí gần đúng
+    } else {  // font trên đồng hồ khác, đây là vị trí gần đúng
       ctx.fillStyle = e.color; ctx.font = '18px system-ui'; ctx.textBaseline = 'top';
       ctx.fillText(two(now.getDate()) + '/' + two(now.getMonth() + 1), e.x, e.y);
     }
-    if (i === cur) { ctx.strokeStyle = '#3cf'; ctx.strokeRect(e.x, e.y, e.w, e.h); }
-  });
+  }
+  ctx.strokeStyle = '#3cf'; ctx.lineWidth = 1;
+  const s = design.elements[cur];
+  if (s) ctx.strokeRect(s.x - .5, s.y - .5, s.w + 1, s.h + 1);
+  for (const g of guides) { ctx.beginPath(); ctx.moveTo(...(g ? [180, 0] : [0, 180])); ctx.lineTo(...(g ? [180, 360] : [360, 180])); ctx.stroke(); }
+}
+function fields() {
+  const e = design.elements[cur];
+  FIELDS.forEach(k => { $(k).disabled = !e; if (e && document.activeElement !== $(k)) $(k).value = e[k]; });
 }
 function sync() {
-  $('sel').replaceChildren(...design.elements.map((e, i) => new Option(`${i + 1}. ${NAMES[e.type]}`, i)));
-  $('sel').value = cur;
+  cur = Math.max(0, Math.min(cur, design.elements.length - 1));
+  const n = design.elements.length;
+  $('layers').replaceChildren(...design.elements.map((e, i) => {
+    const li = el('li');
+    const pick = el('button', {textContent: NAMES[e.type], onclick: () => { cur = i; sync(); }});
+    pick.setAttribute('aria-pressed', i === cur);
+    const act = (text, label, off, fn) => { const b = el('button', {textContent: text, disabled: off, onclick: fn}); b.setAttribute('aria-label', label + ' ' + NAMES[e.type]); return b; };
+    const swap = d => { const a = design.elements; [a[i], a[i + d]] = [a[i + d], a[i]]; cur = i + d; sync(); };
+    li.append(pick, act('↑', 'Đưa xuống dưới', i === 0, () => swap(-1)), act('↓', 'Đưa lên trên', i === n - 1, () => swap(1)),
+      act('×', 'Xoá', false, () => { design.elements.splice(i, 1); cur = i; sync(); }));
+    return li;
+  }));
+  $('count').textContent = `(${n}/40)`;
+  $('hint').textContent = n ? '' : 'Mặt đang trống. Thêm phần tử ở cột trái hoặc chọn mẫu.';
+  $('build').disabled = !n;
+  [...$('lib').children].forEach((b, t) => b.disabled = n >= 40 || (t > 0 && t < 5 && design.elements.some(e => e.type === t)));
   $('background').value = design.background;
-  const e = design.elements[cur];
-  if (e) FIELDS.forEach(k => $(k).value = e[k]);
-  draw();
+  fields(); draw();
 }
-const clamp = v => Math.max(0, Math.min(359, Math.round(v)));
-function move(x, y) { Object.assign(design.elements[cur], {x: clamp(x), y: clamp(y)}); sync(); }
+NAMES.forEach((name, type) => $('lib').append(el('button', {textContent: name, onclick: () => {
+  const [w, h] = SIZE[type];
+  cur = design.elements.push({type, x: 180 - w / 2, y: 180 - h / 2, w, h, color: '#ff6ab0', radius: 5}) - 1; sync();
+}})));
+['Ảnh nền', 'Kim giờ', 'Pin', 'Nhịp tim', 'Bước chân'].forEach(t => $('soon').append(el('button', {textContent: t, disabled: true})));
 
-$('sel').onchange = () => { cur = +$('sel').value; sync(); };
-$('background').oninput = () => { design.background = $('background').value; draw(); };
+const recolor = (bg, a, b) => () => { const d = base(); d.background = bg; d.elements.forEach(e => e.color = e.color === '#ffffff' ? a : b); return d; };
+Object.entries({
+  'Mèo hồng': base,
+  'Đêm xanh': recolor('#06101f', '#e8f1ff', '#4cc9f0'),
+  'Giấy': recolor('#f2efe8', '#1c1c1c', '#d1495b'),
+}).forEach(([name, make]) => $('presets').append(el('button', {textContent: name, onclick: () => { design = make(); cur = 0; sync(); }})));
+
 FIELDS.forEach(k => $(k).oninput = () => {
-  if (design.elements[cur]) design.elements[cur][k] = k === 'color' ? $(k).value : Math.round(+$(k).value);
+  const e = design.elements[cur], i = $(k);
+  e[k] = k === 'color' ? i.value : clamp(i.value, +i.min, +i.max);
   draw();
 });
-$('add').onclick = () => {
-  cur = design.elements.push({type: 0, x: 150, y: 60, w: 60, h: 12, color: '#ff6ab0', radius: 6}) - 1; sync();
-};
-$('del').onclick = () => { design.elements.splice(cur, 1); cur = 0; sync(); };
+$('background').oninput = () => { design.background = $('background').value; draw(); };
+
+function move(x, y, snap) {
+  const e = design.elements[cur];
+  guides = [];
+  if (snap && Math.abs(x + e.w / 2 - 180) < 6) { x = 180 - e.w / 2; guides.push(1); }
+  if (snap && Math.abs(y + e.h / 2 - 180) < 6) { y = 180 - e.h / 2; guides.push(0); }
+  e.x = clamp(x, 0, 359); e.y = clamp(y, 0, 359);
+  fields(); draw();
+}
+const point = ev => [ev.offsetX * 360 / $('c').clientWidth, ev.offsetY * 360 / $('c').clientHeight];
 $('c').onpointerdown = ev => {
-  const x = ev.offsetX, y = ev.offsetY;
+  const [x, y] = point(ev);
   const i = design.elements.findLastIndex(e => x >= e.x && x <= e.x + e.w && y >= e.y && y <= e.y + e.h);
   if (i < 0) return;
   cur = i; drag = [x - design.elements[i].x, y - design.elements[i].y];
   $('c').setPointerCapture(ev.pointerId); sync();
 };
-$('c').onpointermove = ev => drag && move(ev.offsetX - drag[0], ev.offsetY - drag[1]);
-$('c').onpointerup = $('c').onpointercancel = () => drag = null;
+$('c').onpointermove = ev => { if (drag) { const [x, y] = point(ev); move(x - drag[0], y - drag[1], true); } };
+$('c').onpointerup = $('c').onpointercancel = () => { drag = null; guides = []; draw(); };
 $('c').onkeydown = ev => {
-  const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[ev.key];
   const e = design.elements[cur];
-  if (d && e) { ev.preventDefault(); move(e.x + d[0], e.y + d[1]); }
+  if (!e) return;
+  if (ev.key === 'Delete' || ev.key === 'Backspace') { ev.preventDefault(); design.elements.splice(cur, 1); return sync(); }
+  const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[ev.key];
+  if (d) { ev.preventDefault(); const s = ev.shiftKey ? 10 : 1; move(e.x + d[0] * s, e.y + d[1] * s, false); }
 };
-$('build').onclick = async () => {
-  $('msg').textContent = 'Đang build…';
+[1, 2].forEach(z => $('z' + z).onclick = () => {
+  $('c').classList.toggle('big', z === 2);
+  $('z1').setAttribute('aria-pressed', z === 1); $('z2').setAttribute('aria-pressed', z === 2);
+});
+
+function dialog(title, body, buttons) {
+  $('dt').textContent = title;
+  $('db').replaceChildren(...body);
+  $('dm').replaceChildren(...buttons.map(([text, fn, primary]) =>
+    el('button', {textContent: text, className: primary ? 'primary' : '', onclick: () => { $('dlg').close(); fn?.(); }})));
+  $('dlg').showModal();
+}
+async function build() {
+  $('build').disabled = true; $('status').textContent = 'Đang build…';
   try {
     const res = await fetch('build', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(design)});
-    if (!res.ok) throw new Error(await res.text());
-    const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(await res.blob()), download: '15413_1_dial.zip'});
+    if (!res.ok || res.headers.get('content-type') !== 'application/zip') throw new Error(await res.text());
+    const a = el('a', {href: URL.createObjectURL(await res.blob()), download: '15413_1_dial.zip'});
     a.click(); URL.revokeObjectURL(a.href);
-    $('msg').textContent = 'Xong.';
-  } catch (err) { $('msg').textContent = err.message; }
-};
-fetch('default.json').then(r => r.json()).then(d => { design = d; sync(); });
+    $('status').textContent = 'Đã tải zip';
+    dialog('Build xong', [el('p', {textContent: 'Cài lên đồng hồ:'}),
+      el('pre', {textContent: './deploy.sh ~/Downloads/15413_1_dial.zip'}),
+      el('p', {textContent: 'Rồi trong Mibro Fit mở mặt "Abstract", xoá và bấm Installation.'})], [['Đóng', null, true]]);
+  } catch (err) {
+    $('status').textContent = 'Build lỗi';
+    dialog('Build lỗi', [el('p', {textContent: 'Server cần chạy bằng: zig build run'}), el('pre', {textContent: String(err.message).slice(0, 300), style: 'white-space:pre-wrap'})], [['Đóng', null, true]]);
+  } finally { $('build').disabled = !design.elements.length; }
+}
+$('build').onclick = () => dialog('Trước khi build',
+  [el('p', {textContent: 'File build ra là code native chạy trên đồng hồ. Lỗi có thể làm đồng hồ treo hoặc bootloop, chưa biết cách cứu.'})],
+  [['Huỷ'], ['Tôi hiểu, build', build, true]]);
+
+sync();
+setInterval(draw, 10000);
 </script>
