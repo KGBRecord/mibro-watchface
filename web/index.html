@@ -78,8 +78,8 @@
   dialog pre { background:var(--field); padding:10px; border-radius:6px; font:12px var(--mono); white-space:pre-wrap; word-break:break-all }
   dialog.wide { width:min(760px,calc(100vw - 32px)) }
   #stock { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; max-height:60dvh; overflow:auto; margin-top:12px }
-  #stock a { display:grid; justify-items:center; gap:6px; padding:8px; border-radius:10px; color:var(--mute); text-decoration:none; font:12px var(--mono) }
-  #stock a:hover { background:var(--field); color:var(--ink) }
+  #stock button { display:grid; justify-items:center; gap:6px; padding:8px; border-radius:10px; color:var(--mute); text-decoration:none; font:12px var(--mono) }
+  #stock button:hover { background:var(--field); color:var(--ink) }
   #stock img { border-radius:50%; background:#000 }
   .quiet { margin-right:-12px; padding:8px 12px; color:var(--mute); white-space:nowrap }
   .quiet:hover { color:var(--ink) }
@@ -219,6 +219,7 @@ function assets(e) {
   } else if (e.kind === 'image' || e.kind === 'background') list = [cover(e.data, e.w, e.h)];
   else if (e.kind === 'anim') list = (e.frames || [null]).map(f => cover(f, e.w, e.h));
   else if (e.kind === 'text') list = glyphs(e, [e.text || ' ']);
+  else if (e.glyphs) list = e.glyphs.map(u => { const i = img(u), c = canvas(i?.naturalWidth || 1, i?.naturalHeight || 1); if (i) c.getContext('2d').drawImage(i, 0, 0); return c; });
   else if (e.kind === 'weekday') { const d = e.text.trim().split(/\s+/); list = glyphs(e, Array.from({length: 7}, (_, i) => d[i] || '?')); }
   else if (e.kind === 'number') list = glyphs(e, [...'0123456789', ' ', '-']);
   else if (e.kind === 'hand') {
@@ -374,7 +375,9 @@ function fields() {
   const e = design.elements[cur];
   $('sel').textContent = e ? label(cur) : 'Nothing selected';
   if (!e) return $('props').replaceChildren();
-  const nodes = ['x', 'y', ...Object.keys(KINDS[e.kind].d)].map(k => control(e, k));
+  const own = e.glyphs ? ['size', 'font', 'color', 'text'] : [];  // glyph pictures come from the stock face
+  const nodes = ['x', 'y', ...Object.keys(KINDS[e.kind].d).filter(k => !own.includes(k))].map(k => control(e, k));
+  if (e.glyphs) nodes.push(el('button', {className: 'file', textContent: 'Replace picture digits with a font', onclick: () => { delete e.glyphs; sync(); }}));
   if (KINDS[e.kind].file) nodes.push(el('button', {className: 'file', textContent: e.kind === 'anim' ? 'Choose a GIF or frame images' : e.kind === 'hand' ? 'Use a hand image' : 'Choose an image', onclick: () => choose(e)}));
   $('props').replaceChildren(...nodes);
 }
@@ -450,7 +453,7 @@ $('save').onclick = () => {
 $('open').onclick = () => pick('application/json', false, async ([file]) => {
   const d = JSON.parse(await file.text());
   if (!Array.isArray(d.elements) || d.elements.length > 40 || !d.elements.every(e => e && Object.hasOwn(KINDS, e.kind))
-      || !d.elements.every(e => [e.data, ...(e.frames || [])].every(u => u == null || String(u).startsWith('data:image/')))) throw new Error('Not a face project file');
+      || !d.elements.every(e => [e.data, ...(e.frames || []), ...(e.glyphs || [])].every(u => u == null || String(u).startsWith('data:image/')))) throw new Error('Not a face project file');
   $('name').value = String(d.name || '');
   design = {background: String(d.background), elements: d.elements.map(e => make(e.kind, e))}; cur = 0; sync();
 });
@@ -521,17 +524,35 @@ $('stockbtn').onclick = async () => {
     const ids = await res.json();
     const grid = el('div', {id: 'stock'});
     grid.append(...ids.map(id => {
-      const a = el('a', {href: `stock/${id}.zip`, download: `${id}_dial.zip`});
-      a.append(el('img', {src: `stock/${id}.png`, alt: `Stock face ${id}`, loading: 'lazy', width: 110, height: 110}), id.split('_')[0]);
-      return a;
+      const card = el('button', {onclick: () => edit(id)});
+      card.setAttribute('aria-label', `Edit stock face ${id}`);
+      card.append(el('img', {src: `stock/${id}.png`, alt: '', loading: 'lazy', width: 110, height: 110}), id.split('_')[0]);
+      return card;
     }));
-    dialog(`Stock faces (${ids.length})`, [el('p', {textContent: 'Compiled native faces from your dump: download and install, not editable here.'}), grid], [['Close', null, true]]);
+    dialog(`Stock faces (${ids.length})`, [el('p', {textContent: 'Pick one to load it into the editor. Fonts and some effects are approximated.'}), grid], [['Close', null, true]]);
     $('dlg').classList.add('wide');
   } catch (err) {
     dialog('Stock faces unavailable', [el('p', {textContent: String(err.message).slice(0, 200)})], [['Close', null, true]]);
   }
 };
 
+async function edit(id) {
+  $('dlg').close();
+  $('status').textContent = 'Reading face ' + id.split('_')[0] + '…';
+  try {
+    const res = await fetch(`stock/${id}.json`);
+    if (!res.ok) throw new Error(await res.text());
+    const d = await res.json();
+    if (!d.elements.length) throw new Error('Nothing in this face could be read.');
+    design = {background: d.background, elements: d.elements.map(e => make(e.kind, e))}; cur = design.elements.length - 1;
+    $('name').value = 'Stock ' + id.split('_')[0];
+    sync();
+    $('status').textContent = d.skipped.length ? 'Loaded without: ' + d.skipped.join(', ') : 'Loaded';
+  } catch (err) {
+    $('status').textContent = '';
+    dialog('Could not load this face', [el('p', {textContent: String(err.message).slice(0, 200)}), el('a', {href: `stock/${id}.zip`, download: `${id}_dial.zip`, textContent: 'Download the original zip instead'})], [['Close', null, true]]);
+  }
+}
 sync();
 document.fonts.ready.then(() => { cache.clear(); sync(); });
 setInterval(() => { if (!drag) draw(); }, 100);

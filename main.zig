@@ -118,7 +118,7 @@ fn checkElf(so: []const u8) !void {
 }
 
 fn run(a: std.mem.Allocator, io: Io, cwd: []const u8, argv: []const []const u8) ![]u8 {
-    const r = try std.process.run(a, io, .{ .argv = argv, .cwd = .{ .path = cwd } });
+    const r = try std.process.run(a, io, .{ .argv = argv, .cwd = .{ .path = cwd }, .stdout_limit = .limited(16 << 20) });
     if (r.term != .exited or r.term.exited != 0) {
         std.log.err("{s}: {s}", .{ argv[0], r.stderr });
         return error.ToolFailed;
@@ -233,7 +233,15 @@ fn stockPreview(a: std.mem.Allocator, io: Io, base: []const u8, id: []const u8, 
     return dir.readFileAlloc(io, "t.png", a, .limited(2 << 20));
 }
 
-/// GET /stock, /stock/<id>.png, /stock/<id>.zip
+/// Runs import_face.py on a stock dial and returns the editable design.
+fn stockDesign(a: std.mem.Allocator, io: Io, base: []const u8, zip_path: []const u8) ![]u8 {
+    const dump = std.fs.path.dirname(std.fs.path.dirname(base) orelse ".") orelse ".";
+    const python = try std.fmt.allocPrint(a, "{s}/tools/venv/bin/python", .{dump});
+    const ezip = try Io.Dir.cwd().realPathFileAlloc(io, try std.fmt.allocPrint(a, "{s}/tools/ezip_mac", .{dump}), a);
+    return run(a, io, ".", &.{ python, "import_face.py", zip_path, ezip });
+}
+
+/// GET /stock, /stock/<id>.png, /stock/<id>.zip, /stock/<id>.json
 fn serveStock(a: std.mem.Allocator, io: Io, req: *std.http.Server.Request, base: []const u8) !void {
     const target = req.head.target;
     if (std.mem.eql(u8, target, "/stock")) {
@@ -250,6 +258,9 @@ fn serveStock(a: std.mem.Allocator, io: Io, req: *std.http.Server.Request, base:
             .{ .name = "content-type", .value = "image/png" },
             .{ .name = "cache-control", .value = "max-age=86400" },
         } });
+    }
+    if (std.mem.eql(u8, ext, "json")) {
+        return req.respond(try stockDesign(a, io, base, zip_path), .{ .keep_alive = false, .extra_headers = &.{.{ .name = "content-type", .value = "application/json" }} });
     }
     if (!std.mem.eql(u8, ext, "zip")) return error.BadStockPath;
     const zip = try Io.Dir.cwd().readFileAlloc(io, zip_path, a, .limited(8 << 20));
