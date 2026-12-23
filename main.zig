@@ -14,13 +14,13 @@ const Design = struct { background: []const u8, elements: []const Element };
 
 /// Chỉ những hàm face.c khai báo. Hàm lạ (memcpy do compiler chèn...) có thể không có trên đồng hồ.
 const allowed = [_][]const u8{
-    "rt_malloc",                    "rt_free",                  "dlmodule_set_res_mng",        "dlmodule_get_res_mng",
-    "dlmodule_find",                "lv_i18n_lang_pack",        "lv_ext_res_mng_builtin_init", "lv_ext_res_mng_builtin_destroy",
-    "lv_ext_get_locale",            "lv_ext_set_locale",        "app_clock_register",          "service_get_current_time",
-    "lv_obj_create",                "lv_obj_set_pos",           "lv_obj_set_size",             "lv_obj_set_click",
-    "lv_obj_set_drag_parent",       "lv_obj_set_parent_event",  "lv_page_glue_obj",            "lv_label_create",
-    "lv_label_set_text_fmt",        "_lv_obj_set_style_local_color", "_lv_obj_set_style_local_opa", "_lv_obj_set_style_local_int",
-    "lv_task_create",               "lv_task_del",
+    "rt_malloc",              "rt_free",                       "dlmodule_set_res_mng",        "dlmodule_get_res_mng",
+    "dlmodule_find",          "lv_i18n_lang_pack",             "lv_ext_res_mng_builtin_init", "lv_ext_res_mng_builtin_destroy",
+    "lv_ext_get_locale",      "lv_ext_set_locale",             "app_clock_register",          "service_get_current_time",
+    "lv_obj_create",          "lv_obj_set_pos",                "lv_obj_set_size",             "lv_obj_set_click",
+    "lv_obj_set_drag_parent", "lv_obj_set_parent_event",       "lv_page_glue_obj",            "lv_label_create",
+    "lv_label_set_text_fmt",  "_lv_obj_set_style_local_color", "_lv_obj_set_style_local_opa", "_lv_obj_set_style_local_int",
+    "lv_task_create",         "lv_task_del",
 };
 
 fn rgb565(s: []const u8) !u16 {
@@ -110,17 +110,15 @@ fn compile(a: std.mem.Allocator, io: Io, dir_path: []const u8, d: Design) ![]u8 
     try dir.writeFile(io, .{ .sub_path = "face.ld", .data = face_ld });
     try dir.writeFile(io, .{ .sub_path = "layout.h", .data = h });
     _ = try run(a, io, dir_path, &.{
-        zig_exe,           "cc",                 "-target",                       "thumb-freestanding-eabihf",
-        "-mcpu=cortex_m33+fp_armv8d16sp",        "-Os",                           "-ffreestanding",
-        "-fno-builtin",    "-fPIC",              "-fvisibility=hidden",           "-fno-sanitize=all",
-        "-fno-stack-protector", "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-Wall",
-        "-Werror",         "-c",                 "face.c",                        "-o",
-        "face.o",
+        zig_exe,                          "cc",                              "-target",           "thumb-freestanding-eabihf",
+        "-mcpu=cortex_m33+fp_armv8d16sp", "-Os",                             "-ffreestanding",    "-fno-builtin",
+        "-fPIC",                          "-fvisibility=hidden",             "-fno-sanitize=all", "-fno-stack-protector",
+        "-fno-unwind-tables",             "-fno-asynchronous-unwind-tables", "-Wall",             "-Werror",
+        "-c",                             "face.c",                          "-o",                "face.o",
     });
     _ = try run(a, io, dir_path, &.{
-        zig_exe, "ld.lld", "-shared", "-s",      "--hash-style=sysv", "-z",     "norelro",
-        "-z",    "max-page-size=4",   "-T",      "face.ld",           "face.o", "-o",
-        "face.so",
+        zig_exe, "ld.lld",          "-shared", "-s",      "--hash-style=sysv", "-z", "norelro",
+        "-z",    "max-page-size=4", "-T",      "face.ld", "face.o",            "-o", "face.so",
     });
     const so = try dir.readFileAlloc(io, "face.so", a, .limited(1 << 20));
     try checkElf(so);
