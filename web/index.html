@@ -5,75 +5,135 @@
 <link rel="icon" href="data:,">
 <title>Mibro Face Studio</title>
 <style>
-  :root { --bg:#101013; --panel:#18181d; --line:#2c2c34; --text:#ececf1; --dim:#9a9aa6; --pink:#ff6ab0 }
-  * { box-sizing:border-box }
-  body { margin:0; height:100vh; display:grid; grid-template-rows:56px 1fr; background:var(--bg); color:var(--text); font:14px/1.4 system-ui }
-  header { display:flex; align-items:center; gap:12px; padding:0 16px; border-bottom:1px solid var(--line); background:var(--panel) }
-  header h1 { font-size:15px; margin:0 8px 0 0 }
-  #status { margin-left:auto; color:var(--dim) }
-  main { display:grid; grid-template-columns:260px 1fr 280px; min-height:0 }
-  aside { background:var(--panel); padding:16px; overflow:auto; border-right:1px solid var(--line) }
-  aside:last-child { border:0; border-left:1px solid var(--line) }
-  h2 { font-size:12px; color:var(--dim); margin:0 0 8px; font-weight:600 }
-  section + section { margin-top:24px }
-  button, input { font:inherit; color:inherit; background:#22222a; border:1px solid var(--line); border-radius:6px; min-height:32px }
-  button { padding:4px 10px; cursor:pointer }
-  button:hover:not(:disabled) { border-color:var(--pink) }
+  :root { --ink:#ece8e1; --mute:#8d877d; --bg:#0e0d0c; --rail:#141311; --field:#1c1a18; --line:#282522; --hot:#ff6a3d;
+          --mono:ui-monospace,"SF Mono",Menlo,monospace }
+  * { box-sizing:border-box; margin:0 }
+  body { height:100dvh; display:grid; grid-template-columns:248px minmax(0,1fr) 272px; grid-template-rows:64px minmax(0,1fr);
+         background:var(--bg); color:var(--ink); font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; -webkit-font-smoothing:antialiased }
+  button, input { font:inherit; color:inherit; border:0; background:none }
+  button { cursor:pointer; transition:background-color .15s, color .15s, transform .1s }
+  button:active:not(:disabled) { transform:translateY(1px) }
   button:disabled { opacity:.4; cursor:default }
-  button.primary, button[aria-pressed=true] { background:var(--pink); border-color:var(--pink); color:#1a0010; font-weight:600 }
-  :focus-visible { outline:2px solid var(--pink); outline-offset:2px }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:6px }
-  ol { list-style:none; margin:0; padding:0 }
-  li { display:flex; gap:4px; margin-bottom:4px }
-  li button:first-child { flex:1; text-align:left }
-  #stage { display:flex; flex-direction:column; align-items:center; gap:16px; padding:24px; overflow:auto }
-  canvas { width:360px; max-width:100%; aspect-ratio:1; height:auto; flex:none; border-radius:50%; box-shadow:0 0 0 10px #26262e, 0 0 0 11px var(--line); touch-action:none }
-  canvas.big { width:720px; max-width:none }
-  label { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px }
-  input[type=number] { width:96px; padding:0 8px }
-  input[type=color] { width:96px; padding:2px }
-  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; max-width:420px; padding:20px }
-  dialog::backdrop { background:#000a }
-  dialog menu { display:flex; justify-content:flex-end; gap:8px; margin:16px 0 0; padding:0 }
+  :focus-visible { outline:2px solid var(--hot); outline-offset:2px }
+  header { grid-column:1/-1; display:flex; align-items:center; gap:24px; padding:0 20px; border-bottom:1px solid var(--line) }
+  h1 { font-size:13px; font-weight:700; letter-spacing:.18em; white-space:nowrap }
+  h1 span { color:var(--mute); font-weight:400 }
+  #name { flex:0 1 280px; min-width:0; font-size:15px; padding:6px 0; border-bottom:1px solid transparent }
+  #name:hover, #name:focus { border-color:var(--mute) }
+  #status { margin-left:auto; color:var(--mute) }
+  .primary { background:var(--ink); color:var(--bg); font-weight:650; padding:10px 18px; border-radius:999px; white-space:nowrap }
+  .primary:hover:not(:disabled) { background:#fff }
+  aside { background:var(--rail); overflow:auto; padding:20px 16px }
+  h2 { font-size:12px; font-weight:600; color:var(--mute); margin:0 0 10px }
+  section + section { margin-top:28px; padding-top:20px; border-top:1px solid var(--line) }
+  #lib { display:grid; grid-template-columns:repeat(3,1fr); gap:4px }
+  #lib button { display:grid; justify-items:center; gap:6px; padding:10px 0 8px; border-radius:8px; font-size:10.5px; white-space:nowrap; letter-spacing:-.01em; color:var(--mute) }
+  #lib button:hover:not(:disabled) { background:var(--field); color:var(--ink) }
+  #lib b { font:600 17px/1 var(--mono); color:var(--ink) }
+  ol { list-style:none; padding:0 }
+  li { display:flex; align-items:center; border-radius:6px }
+  li:hover, li:focus-within, li.on { background:var(--field) }
+  li.on { box-shadow:inset 2px 0 var(--hot) }
+  li .pick { flex:1; display:flex; align-items:center; gap:10px; padding:7px 10px; text-align:left }
+  li i { width:10px; height:10px; border-radius:3px; box-shadow:0 0 0 1px #fff3 }
+  li .act { width:26px; height:28px; color:var(--mute); opacity:0 }
+  li:hover .act, li:focus-within .act, li.on .act { opacity:1 }
+  li .act:hover:not(:disabled) { color:var(--ink) }
+  li .act:disabled { opacity:0 }
+  #left { grid-area:2/1 }
+  #right { grid-area:2/3 }
+  #stage { grid-area:2/2; min-width:0; min-height:0; display:grid; grid-template-rows:minmax(0,1fr) auto;
+           background:radial-gradient(circle at 50% 40%,#1d1a17,var(--bg) 70%) }
+  #bench { display:grid; place-content:center; justify-items:center; gap:18px; padding:24px; container-type:size; min-height:0 }
+  #watch { position:relative; width:min(76cqw,76cqh,520px); aspect-ratio:1; border-radius:50%; padding:4%;
+           background:linear-gradient(145deg,#55504a,#1a1815 45%,#3a3631); box-shadow:0 30px 60px #0009, inset 0 1px #fff3 }
+  #watch::after { content:""; position:absolute; right:-2.2%; top:43.5%; width:4%; height:13%; border-radius:4px;
+                  background:linear-gradient(#5a554e,#24211e); z-index:-1 }
+  #watch { isolation:isolate }
+  canvas#c { width:100%; height:100%; display:block; border-radius:50%; touch-action:none; background:#000; cursor:grab }
+  canvas#c:active { cursor:grabbing }
+  #empty { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:4px; text-align:center; pointer-events:none; color:var(--mute) }
+  #empty strong { color:var(--ink); font-size:16px }
+  #empty[hidden] { display:none }
+  #hint { color:var(--mute); font-size:12px }
+  #presets { display:flex; justify-content:center; gap:8px; padding:12px; border-top:1px solid var(--line); overflow-x:auto }
+  #presets button { display:grid; justify-items:center; gap:8px; padding:10px 14px; border-radius:10px; color:var(--mute); flex:none }
+  #presets button:hover { background:var(--field); color:var(--ink) }
+  #presets canvas { width:76px; height:76px; border-radius:50%; box-shadow:0 0 0 3px #34302b }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px }
+  .field { display:flex; align-items:center; gap:8px; background:var(--field); border-radius:6px; padding:0 10px; color:var(--mute) }
+  .field:focus-within { box-shadow:0 0 0 1px var(--hot) }
+  .field input { width:100%; min-width:0; height:34px; color:var(--ink); font-family:var(--mono); text-align:right; outline:0 }
+  input[type=number]::-webkit-inner-spin-button { appearance:none }
+  .swatches { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:12px }
+  .swatches button { width:22px; height:22px; border-radius:50%; box-shadow:inset 0 0 0 1px #fff6 }
+  .swatches button[aria-pressed=true] { box-shadow:0 0 0 2px var(--rail), 0 0 0 4px var(--ink) }
+  .swatches input { width:22px; height:22px; padding:0; cursor:pointer; border-radius:50%; overflow:hidden; background:conic-gradient(red,#ff0,#0f0,#0ff,#00f,#f0f,red) }
+  .swatches input::-webkit-color-swatch-wrapper { opacity:0 }
+  .swatches :disabled { opacity:.28 }
+  dialog { margin:auto; background:var(--rail); color:var(--ink); border:1px solid var(--line); border-radius:14px; width:min(420px,calc(100vw - 32px)); padding:24px }
+  dialog::backdrop { background:#000c }
+  dialog h3 { font-size:17px; margin-bottom:10px }
+  dialog p { color:var(--mute); margin:8px 0 }
+  dialog pre { background:var(--field); padding:10px; border-radius:6px; font:12px var(--mono); white-space:pre-wrap; word-break:break-all }
+  menu { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; padding:0 }
+  menu button { padding:10px 16px; border-radius:999px }
   @media (max-width:860px) {
-    body { height:auto; grid-template-rows:auto 1fr }
-    header { flex-wrap:wrap; padding:12px }
-    main { grid-template-columns:1fr }
+    body { height:auto; grid-template-columns:minmax(0,1fr); grid-template-rows:auto }
+    header { flex-wrap:wrap; gap:12px; padding:14px 16px }
+    #name { order:3; flex:1 1 100% }
+    #status { font-size:12px }
+    #left, #right, #stage { grid-area:auto }
     #stage { order:-1 }
-    aside, aside:last-child { border:0; border-top:1px solid var(--line) }
+    #right { order:0 }
+    header { order:-2 }
+    #bench { container-type:inline-size; padding:28px 16px 20px }
+    #watch { width:min(84cqw,420px) }
+    #presets { justify-content:flex-start }
+    li .act { opacity:1; width:44px; height:44px }
+    #left { grid-row:auto; order:1 }
+    .swatches { gap:14px }
+    .swatches button, .swatches input { width:32px; height:32px }
   }
+  @media (pointer:coarse) { #hint span { display:none } }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important } }
 </style>
 <header>
-  <h1>Mibro Face Studio</h1>
-  <input id="name" value="Mặt của tôi" aria-label="Tên mặt đồng hồ">
-  <span id="status" role="status">Chưa build</span>
-  <button class="primary" id="build">Build zip</button>
+  <h1>MIBRO <span>FACE STUDIO</span></h1>
+  <input id="name" placeholder="Đặt tên mặt đồng hồ" aria-label="Tên mặt đồng hồ" autocomplete="off">
+  <span id="status" role="status"></span>
+  <button class="primary" id="build">Tải file cài</button>
 </header>
-<main>
-  <aside aria-label="Thư viện và lớp">
-    <section><h2>Thêm phần tử</h2><div class="grid" id="lib"></div></section>
-    <section><h2>Chưa hỗ trợ</h2><div class="grid" id="soon"></div></section>
-    <section><h2>Lớp <span id="count"></span></h2><ol id="layers"></ol></section>
-  </aside>
-  <div id="stage">
-    <div role="group" aria-label="Thu phóng"><button id="z1" aria-pressed="true">1x</button> <button id="z2" aria-pressed="false">2x</button></div>
-    <canvas id="c" width="720" height="720" tabindex="0" aria-label="Xem trước. Kéo để dời, phím mũi tên dời 1 pixel, Shift 10 pixel, Delete để xoá."></canvas>
-    <span id="hint" style="color:var(--dim)"></span>
+<main id="stage">
+  <div id="bench">
+    <div id="watch">
+      <canvas id="c" width="720" height="720" tabindex="0" aria-label="Mặt đồng hồ. Kéo để dời, phím mũi tên dời 1 pixel, Shift 10 pixel, Delete để xoá."></canvas>
+      <div id="empty"><strong>Mặt đang trống</strong><span>Chọn một mẫu bên dưới</span></div>
+    </div>
+    <p id="hint">Kéo phần tử để dời<span> · mũi tên chỉnh từng pixel · Delete để xoá</span></p>
   </div>
-  <aside aria-label="Thuộc tính">
-    <section id="props"><h2>Phần tử đang chọn</h2>
-      <label>X <input type="number" id="x" min="0" max="359"></label>
-      <label>Y <input type="number" id="y" min="0" max="359"></label>
-      <label>Rộng <input type="number" id="w" min="1" max="360"></label>
-      <label>Cao <input type="number" id="h" min="1" max="360"></label>
-      <label>Bo góc <input type="number" id="radius" min="0" max="180"></label>
-      <label>Màu <input type="color" id="color"></label>
-    </section>
-    <section><h2>Mặt đồng hồ</h2><label>Màu nền <input type="color" id="background"></label></section>
-    <section><h2>Mẫu sẵn</h2><div class="grid" id="presets"></div></section>
-  </aside>
+  <div id="presets" role="group" aria-label="Mẫu sẵn"></div>
 </main>
-<dialog id="dlg" aria-labelledby="dt"><h3 id="dt" style="margin-top:0"></h3><div id="db"></div><menu id="dm"></menu></dialog>
+<aside id="left" aria-label="Phần tử và lớp">
+  <section><h2>Thêm vào mặt</h2><div id="lib"></div></section>
+  <section><h2>Lớp <span id="count"></span></h2><ol id="layers"></ol></section>
+</aside>
+<aside id="right" aria-label="Thuộc tính">
+  <section><h2 id="sel">Chưa chọn phần tử</h2>
+    <div class="pair">
+      <label class="field">X <input type="number" id="x" min="0" max="359" placeholder="0–359"></label>
+      <label class="field">Y <input type="number" id="y" min="0" max="359" placeholder="0–359"></label>
+    </div>
+    <div class="pair">
+      <label class="field">Rộng <input type="number" id="w" min="1" max="360" placeholder="1–360"></label>
+      <label class="field">Cao <input type="number" id="h" min="1" max="360" placeholder="1–360"></label>
+    </div>
+    <div class="pair"><label class="field">Bo <input type="number" id="radius" min="0" max="180" placeholder="0–180"></label></div>
+    <div class="swatches" id="colorbar"><input type="color" id="color" aria-label="Màu phần tử"></div>
+  </section>
+  <section><h2>Màu nền</h2><div class="swatches" id="bgbar"><input type="color" id="background" aria-label="Màu nền"></div></section>
+</aside>
+<dialog id="dlg" aria-labelledby="dt"><h3 id="dt"></h3><div id="db"></div><menu id="dm"></menu></dialog>
 <script type="application/json" id="default">
 {
  "background": "#000000",
@@ -151,83 +211,115 @@ const MASK = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
 const SIZE = [[60,12],[56,110],[56,110],[56,110],[56,110],[44,20]];
 const FIELDS = ['x', 'y', 'w', 'h', 'radius', 'color'];
 const base = () => JSON.parse($('default').textContent);
-let design = base(), cur = 0, drag, guides = [];
+const GLYPH = ['▬', '1·', '·2', '3·', '·4', '23/12'];
+const INK = ['#ffffff', '#ff6ab0', '#ff6a3d', '#ffc857', '#8ee3a1', '#4cc9f0'];
+const BACK = ['#000000', '#06101f', '#14231c', '#2a0f14', '#f2efe8'];
+let design = {background: '#000000', elements: []}, cur = 0, drag, guides = [];
 
 const el = (tag, props) => Object.assign(document.createElement(tag), props);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v) || 0));
 
-function rect(x, y, w, h, r, color) {
-  ctx.fillStyle = color; ctx.beginPath();
-  ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); ctx.fill();
-}
-function draw() {
-  ctx.setTransform(2, 0, 0, 2, 0, 0);
-  rect(0, 0, 360, 360, 0, design.background);
+function paint(g, d) {
+  const rect = (x, y, w, h, r, color) => {
+    g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); g.fill();
+  };
+  g.setTransform(g.canvas.width / 360, 0, 0, g.canvas.width / 360, 0, 0);
+  rect(0, 0, 360, 360, 0, d.background);
   const now = new Date(), two = n => String(n).padStart(2, '0');
   const time = two(now.getHours()) + two(now.getMinutes());
-  for (const e of design.elements) {
+  for (const e of d.elements) {
     if (e.type === 0) rect(e.x, e.y, e.w, e.h, e.radius, e.color);
     else if (e.type < 5) {  // cùng công thức và phép chia nguyên với digit() trong face.c
       const {w, h} = e, t = Math.trunc(w / 5), half = Math.trunc(h / 2), a = Math.trunc(t / 2);
       [[a,0,w-t,t], [w-t,a,t,half-t], [w-t,half+a,t,half-t], [a,h-t,w-t,t],
        [0,half+a,t,half-t], [0,a,t,half-t], [a,half-a,w-t,t]].forEach((b, s) => {
-        ctx.globalAlpha = MASK[time[e.type - 1]] >> s & 1 ? 1 : 30 / 255;
+        g.globalAlpha = MASK[time[e.type - 1]] >> s & 1 ? 1 : 30 / 255;
         rect(e.x + b[0], e.y + b[1], b[2], b[3], e.radius, e.color);
       });
-      ctx.globalAlpha = 1;
+      g.globalAlpha = 1;
     } else {  // font trên đồng hồ khác, đây là vị trí gần đúng
-      ctx.fillStyle = e.color; ctx.font = '18px system-ui'; ctx.textBaseline = 'top';
-      ctx.fillText(two(now.getDate()) + '/' + two(now.getMonth() + 1), e.x, e.y);
+      g.fillStyle = e.color; g.font = '18px system-ui'; g.textBaseline = 'top';
+      g.fillText(two(now.getDate()) + '/' + two(now.getMonth() + 1), e.x, e.y);
     }
   }
-  ctx.strokeStyle = '#3cf'; ctx.lineWidth = 1;
+}
+function draw() {
+  paint(ctx, design);
+  ctx.strokeStyle = '#ff6a3d'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
   const s = design.elements[cur];
-  if (s) ctx.strokeRect(s.x - .5, s.y - .5, s.w + 1, s.h + 1);
-  for (const g of guides) { ctx.beginPath(); ctx.moveTo(...(g ? [180, 0] : [0, 180])); ctx.lineTo(...(g ? [180, 360] : [360, 180])); ctx.stroke(); }
+  if (s) ctx.strokeRect(s.x - 3, s.y - 3, s.w + 6, s.h + 6);
+  for (const v of guides) { ctx.beginPath(); ctx.moveTo(...(v ? [180, 0] : [0, 180])); ctx.lineTo(...(v ? [180, 360] : [360, 180])); ctx.stroke(); }
+  ctx.setLineDash([]);
+}
+function label(i) {
+  const e = design.elements[i];
+  return e.type ? NAMES[e.type] : 'Khối ' + design.elements.slice(0, i + 1).filter(o => !o.type).length;
+}
+function marks() {
+  const e = design.elements[cur];
+  for (const [bar, value] of [['colorbar', e?.color], ['bgbar', design.background]])
+    $(bar).querySelectorAll('button').forEach(b => { b.disabled = bar === 'colorbar' && !e; b.setAttribute('aria-pressed', b.value === value); });
 }
 function fields() {
   const e = design.elements[cur];
-  FIELDS.forEach(k => { $(k).disabled = !e; if (e && document.activeElement !== $(k)) $(k).value = e[k]; });
+  FIELDS.forEach(k => { $(k).disabled = !e; if (document.activeElement !== $(k)) $(k).value = e ? e[k] : (k === 'color' ? '#ffffff' : ''); });
+  $('sel').textContent = e ? label(cur) : 'Chưa chọn phần tử';
+  marks();
 }
 function sync() {
   cur = Math.max(0, Math.min(cur, design.elements.length - 1));
   const n = design.elements.length;
   $('layers').replaceChildren(...design.elements.map((e, i) => {
-    const li = el('li');
-    const pick = el('button', {textContent: NAMES[e.type], onclick: () => { cur = i; sync(); }});
+    const li = el('li', {className: i === cur ? 'on' : ''});
+    const pick = el('button', {className: 'pick', onclick: () => { cur = i; sync(); }});
     pick.setAttribute('aria-pressed', i === cur);
-    const act = (text, label, off, fn) => { const b = el('button', {textContent: text, disabled: off, onclick: fn}); b.setAttribute('aria-label', label + ' ' + NAMES[e.type]); return b; };
+    pick.append(el('i', {style: `background:${e.color}`}), label(i));
+    const act = (text, verb, off, fn) => { const b = el('button', {className: 'act', textContent: text, disabled: off, onclick: fn, title: verb}); b.setAttribute('aria-label', verb + ' ' + label(i)); return b; };
     const swap = d => { const a = design.elements; [a[i], a[i + d]] = [a[i + d], a[i]]; cur = i + d; sync(); };
     li.append(pick, act('↑', 'Đưa xuống dưới', i === 0, () => swap(-1)), act('↓', 'Đưa lên trên', i === n - 1, () => swap(1)),
-      act('×', 'Xoá', false, () => { design.elements.splice(i, 1); cur = i; sync(); }));
+      act('✕', 'Xoá', false, () => { design.elements.splice(i, 1); cur = i; sync(); }));
     return li;
   }));
-  $('count').textContent = `(${n}/40)`;
-  $('hint').textContent = n ? '' : 'Mặt đang trống. Thêm phần tử ở cột trái hoặc chọn mẫu.';
+  $('count').textContent = `${n}/40`;
+  $('empty').hidden = !!n;
   $('build').disabled = !n;
   [...$('lib').children].forEach((b, t) => b.disabled = n >= 40 || (t > 0 && t < 5 && design.elements.some(e => e.type === t)));
   $('background').value = design.background;
   fields(); draw();
 }
-NAMES.forEach((name, type) => $('lib').append(el('button', {textContent: name, onclick: () => {
-  const [w, h] = SIZE[type];
-  cur = design.elements.push({type, x: 180 - w / 2, y: 180 - h / 2, w, h, color: '#ff6ab0', radius: 5}) - 1; sync();
-}})));
-['Ảnh nền', 'Kim giờ', 'Pin', 'Nhịp tim', 'Bước chân'].forEach(t => $('soon').append(el('button', {textContent: t, disabled: true})));
-
+NAMES.forEach((name, type) => {
+  const b = el('button', {onclick: () => {
+    const [w, h] = SIZE[type];
+    cur = design.elements.push({type, x: 180 - w / 2, y: 180 - h / 2, w, h, color: '#ffffff', radius: 5}) - 1; sync();
+  }});
+  b.append(el('b', {textContent: GLYPH[type]}), name);
+  $('lib').append(b);
+});
 const recolor = (bg, a, b) => () => { const d = base(); d.background = bg; d.elements.forEach(e => e.color = e.color === '#ffffff' ? a : b); return d; };
 Object.entries({
   'Mèo hồng': base,
   'Đêm xanh': recolor('#06101f', '#e8f1ff', '#4cc9f0'),
   'Giấy': recolor('#f2efe8', '#1c1c1c', '#d1495b'),
-}).forEach(([name, make]) => $('presets').append(el('button', {textContent: name, onclick: () => { design = make(); cur = 0; sync(); }})));
+}).forEach(([name, make]) => {
+  const thumb = el('canvas', {width: 152, height: 152}), b = el('button', {onclick: () => { design = make(); cur = 0; sync(); }});
+  paint(thumb.getContext('2d'), make());
+  b.append(thumb, name);
+  $('presets').append(b);
+});
+for (const [bar, list, set] of [['colorbar', INK, c => design.elements[cur].color = c], ['bgbar', BACK, c => design.background = c]])
+  $(bar).prepend(...list.map(c => {
+    const b = el('button', {value: c, style: `background:${c}`, onclick: () => { set(c); sync(); }});
+    b.setAttribute('aria-label', 'Màu ' + c);
+    return b;
+  }));
 
 FIELDS.forEach(k => $(k).oninput = () => {
   const e = design.elements[cur], i = $(k);
+  if (!e || i.value === '') return;
   e[k] = k === 'color' ? i.value : clamp(i.value, +i.min, +i.max);
-  draw();
+  draw(); marks();
 });
-$('background').oninput = () => { design.background = $('background').value; draw(); };
+$('background').oninput = () => { design.background = $('background').value; draw(); marks(); };
 
 function move(x, y, snap) {
   const e = design.elements[cur];
@@ -254,11 +346,6 @@ $('c').onkeydown = ev => {
   const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[ev.key];
   if (d) { ev.preventDefault(); const s = ev.shiftKey ? 10 : 1; move(e.x + d[0] * s, e.y + d[1] * s, false); }
 };
-[1, 2].forEach(z => $('z' + z).onclick = () => {
-  $('c').classList.toggle('big', z === 2);
-  $('z1').setAttribute('aria-pressed', z === 1); $('z2').setAttribute('aria-pressed', z === 2);
-});
-
 function dialog(title, body, buttons) {
   $('dt').textContent = title;
   $('db').replaceChildren(...body);
@@ -267,24 +354,24 @@ function dialog(title, body, buttons) {
   $('dlg').showModal();
 }
 async function build() {
-  $('build').disabled = true; $('status').textContent = 'Đang build…';
+  $('build').disabled = true; $('status').textContent = 'Đang đóng gói…';
   try {
     const res = await fetch('build', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(design)});
     if (!res.ok || res.headers.get('content-type') !== 'application/zip') throw new Error(await res.text());
     const a = el('a', {href: URL.createObjectURL(await res.blob()), download: '15413_1_dial.zip'});
     a.click(); URL.revokeObjectURL(a.href);
-    $('status').textContent = 'Đã tải zip';
-    dialog('Build xong', [el('p', {textContent: 'Cài lên đồng hồ:'}),
+    $('status').textContent = 'Đã tải file cài';
+    dialog('Đã tải file cài', [el('p', {textContent: 'Cài lên đồng hồ:'}),
       el('pre', {textContent: './deploy.sh ~/Downloads/15413_1_dial.zip'}),
       el('p', {textContent: 'Rồi trong Mibro Fit mở mặt "Abstract", xoá và bấm Installation.'})], [['Đóng', null, true]]);
   } catch (err) {
-    $('status').textContent = 'Build lỗi';
-    dialog('Build lỗi', [el('p', {textContent: 'Server cần chạy bằng: zig build run'}), el('pre', {textContent: String(err.message).slice(0, 300), style: 'white-space:pre-wrap'})], [['Đóng', null, true]]);
+    $('status').textContent = 'Không đóng gói được';
+    dialog('Không đóng gói được', [el('p', {textContent: 'Server cần chạy bằng: zig build run'}), el('pre', {textContent: String(err.message).slice(0, 300)})], [['Đóng', null, true]]);
   } finally { $('build').disabled = !design.elements.length; }
 }
-$('build').onclick = () => dialog('Trước khi build',
+$('build').onclick = () => dialog('Trước khi tải',
   [el('p', {textContent: 'File build ra là code native chạy trên đồng hồ. Lỗi có thể làm đồng hồ treo hoặc bootloop, chưa biết cách cứu.'})],
-  [['Huỷ'], ['Tôi hiểu, build', build, true]]);
+  [['Huỷ'], ['Tôi hiểu, tải về', build, true]]);
 
 sync();
 setInterval(draw, 10000);
