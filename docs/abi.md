@@ -1,13 +1,14 @@
-# ABI watch face Mibro Watch Lite 3
+# Mibro Watch Lite 3 watch face ABI
 
-Suy ra từ 34 face gốc. Chưa được hãng xác nhận.
+Inferred from 34 stock faces. Not confirmed by the vendor.
 
 - SoC SiFli SF32LB551 (Cortex-M33), RT-Thread dlmodule, LVGL v7, 360x360.
-- Gói: zip gồm `installer/{wf_ID.so, wf_ID_res.so, wf_ID.dsc, wf_ID_tn.bin}` và `wf_ID/{ezip,gif,h264,ring}`.
-- Mỗi file kết thúc bằng CRC-32/MPEG-2 (4 byte, little-endian).
-- `.so`: ELF32 ARM hard-float, chỉ có `R_ARM_RELATIVE` và `R_ARM_GLOB_DAT`, 2 `PT_LOAD`.
-- `module_init(mod)` gọi `app_clock_register(id, tên, ops, 0)`.
+- Package: zip with `installer/{wf_ID.so, wf_ID_res.so, wf_ID.dsc, wf_ID_tn.bin}` and `wf_ID/{ezip,gif,h264,ring}`.
+- Every file ends with CRC-32/MPEG-2 (4 bytes, little-endian).
+- `.so`: ELF32 ARM hard-float, only `R_ARM_RELATIVE` and `R_ARM_GLOB_DAT`, 2 `PT_LOAD`.
+- `module_init(mod)` calls `app_clock_register(id, name, ops, 0)`.
 - `ops` = `{create(lv_obj_t **root), pause, resume, destroy}`.
-- `service_get_current_time()`: byte 2 tháng, 3 ngày, 4 giờ, 5 phút, 10 thứ (byte 2 là suy đoán).
+- `service_get_current_time()`: byte 2 month, 3 day, 4 hour, 5 minute, 10 weekday (byte 2 is a guess).
+- `wf_ID_tn.bin`: ezip thumbnail 230x230; SiFli `ezip_mac` (SiFli-SDK `tools/png2ezip`) decodes it.
 
-Tham khảo: https://habr.com/ru/articles/938024/ và https://github.com/m0tral/MibroWatchFace
+References: https://habr.com/ru/articles/938024/ and https://github.com/m0tral/MibroWatchFace

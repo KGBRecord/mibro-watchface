@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="vi">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
@@ -76,6 +76,13 @@
   dialog h3 { font-size:17px; margin-bottom:10px }
   dialog p { color:var(--mute); margin:8px 0 }
   dialog pre { background:var(--field); padding:10px; border-radius:6px; font:12px var(--mono); white-space:pre-wrap; word-break:break-all }
+  dialog.wide { width:min(760px,calc(100vw - 32px)) }
+  #stock { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:8px; max-height:60dvh; overflow:auto; margin-top:12px }
+  #stock a { display:grid; justify-items:center; gap:6px; padding:8px; border-radius:10px; color:var(--mute); text-decoration:none; font:12px var(--mono) }
+  #stock a:hover { background:var(--field); color:var(--ink) }
+  #stock img { border-radius:50%; background:#000 }
+  .quiet { margin-right:-12px; padding:8px 12px; color:var(--mute); white-space:nowrap }
+  .quiet:hover { color:var(--ink) }
   menu { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; padding:0 }
   menu button { padding:10px 16px; border-radius:999px }
   @media (max-width:860px) {
@@ -100,38 +107,39 @@
 </style>
 <header>
   <h1>MIBRO <span>FACE STUDIO</span></h1>
-  <input id="name" placeholder="Đặt tên mặt đồng hồ" aria-label="Tên mặt đồng hồ" autocomplete="off">
+  <input id="name" placeholder="Name this watch face" aria-label="Watch face name" autocomplete="off">
   <span id="status" role="status"></span>
-  <button class="primary" id="build">Tải file cài</button>
+  <button class="quiet" id="stockbtn">Stock faces</button>
+  <button class="primary" id="build">Download</button>
 </header>
 <main id="stage">
   <div id="bench">
     <div id="watch">
-      <canvas id="c" width="720" height="720" tabindex="0" aria-label="Mặt đồng hồ. Kéo để dời, phím mũi tên dời 1 pixel, Shift 10 pixel, Delete để xoá."></canvas>
-      <div id="empty"><strong>Mặt đang trống</strong><span>Chọn một mẫu bên dưới</span></div>
+      <canvas id="c" width="720" height="720" tabindex="0" aria-label="Watch face. Drag to move, arrow keys move 1 pixel, Shift 10 pixels, Delete removes."></canvas>
+      <div id="empty"><strong>Empty face</strong><span>Pick a preset below</span></div>
     </div>
-    <p id="hint">Kéo phần tử để dời<span> · mũi tên chỉnh từng pixel · Delete để xoá</span></p>
+    <p id="hint">Drag an element to move it<span> · arrows nudge · Delete removes</span></p>
   </div>
-  <div id="presets" role="group" aria-label="Mẫu sẵn"></div>
+  <div id="presets" role="group" aria-label="Presets"></div>
 </main>
-<aside id="left" aria-label="Phần tử và lớp">
-  <section><h2>Thêm vào mặt</h2><div id="lib"></div></section>
-  <section><h2>Lớp <span id="count"></span></h2><ol id="layers"></ol></section>
+<aside id="left" aria-label="Elements and layers">
+  <section><h2>Add to face</h2><div id="lib"></div></section>
+  <section><h2>Layers <span id="count"></span></h2><ol id="layers"></ol></section>
 </aside>
-<aside id="right" aria-label="Thuộc tính">
-  <section><h2 id="sel">Chưa chọn phần tử</h2>
+<aside id="right" aria-label="Properties">
+  <section><h2 id="sel">Nothing selected</h2>
     <div class="pair">
       <label class="field">X <input type="number" id="x" min="0" max="359" placeholder="0–359"></label>
       <label class="field">Y <input type="number" id="y" min="0" max="359" placeholder="0–359"></label>
     </div>
     <div class="pair">
-      <label class="field">Rộng <input type="number" id="w" min="1" max="360" placeholder="1–360"></label>
-      <label class="field">Cao <input type="number" id="h" min="1" max="360" placeholder="1–360"></label>
+      <label class="field">Width <input type="number" id="w" min="1" max="360" placeholder="1–360"></label>
+      <label class="field">Height <input type="number" id="h" min="1" max="360" placeholder="1–360"></label>
     </div>
-    <div class="pair"><label class="field">Bo <input type="number" id="radius" min="0" max="180" placeholder="0–180"></label></div>
-    <div class="swatches" id="colorbar"><input type="color" id="color" aria-label="Màu phần tử"></div>
+    <div class="pair"><label class="field">Radius <input type="number" id="radius" min="0" max="180" placeholder="0–180"></label></div>
+    <div class="swatches" id="colorbar"><input type="color" id="color" aria-label="Element colour"></div>
   </section>
-  <section><h2>Màu nền</h2><div class="swatches" id="bgbar"><input type="color" id="background" aria-label="Màu nền"></div></section>
+  <section><h2>Background</h2><div class="swatches" id="bgbar"><input type="color" id="background" aria-label="Background colour"></div></section>
 </aside>
 <dialog id="dlg" aria-labelledby="dt"><h3 id="dt"></h3><div id="db"></div><menu id="dm"></menu></dialog>
 <script type="application/json" id="default">
@@ -206,7 +214,7 @@
 </script>
 <script>
 const $ = id => document.getElementById(id), ctx = $('c').getContext('2d');
-const NAMES = ['Khối', 'Giờ (chục)', 'Giờ (đơn vị)', 'Phút (chục)', 'Phút (đơn vị)', 'Ngày/tháng'];
+const NAMES = ['Block', 'Hour tens', 'Hour units', 'Min tens', 'Min units', 'Date'];
 const MASK = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
 const SIZE = [[60,12],[56,110],[56,110],[56,110],[56,110],[44,20]];
 const FIELDS = ['x', 'y', 'w', 'h', 'radius', 'color'];
@@ -229,7 +237,7 @@ function paint(g, d) {
   const time = two(now.getHours()) + two(now.getMinutes());
   for (const e of d.elements) {
     if (e.type === 0) rect(e.x, e.y, e.w, e.h, e.radius, e.color);
-    else if (e.type < 5) {  // cùng công thức và phép chia nguyên với digit() trong face.c
+    else if (e.type < 5) {  // same formula and integer division as digit() in face.c
       const {w, h} = e, t = Math.trunc(w / 5), half = Math.trunc(h / 2), a = Math.trunc(t / 2);
       [[a,0,w-t,t], [w-t,a,t,half-t], [w-t,half+a,t,half-t], [a,h-t,w-t,t],
        [0,half+a,t,half-t], [0,a,t,half-t], [a,half-a,w-t,t]].forEach((b, s) => {
@@ -237,7 +245,7 @@ function paint(g, d) {
         rect(e.x + b[0], e.y + b[1], b[2], b[3], e.radius, e.color);
       });
       g.globalAlpha = 1;
-    } else {  // font trên đồng hồ khác, đây là vị trí gần đúng
+    } else {  // the watch font differs; position is approximate
       g.fillStyle = e.color; g.font = '18px system-ui'; g.textBaseline = 'top';
       g.fillText(two(now.getDate()) + '/' + two(now.getMonth() + 1), e.x, e.y);
     }
@@ -253,7 +261,7 @@ function draw() {
 }
 function label(i) {
   const e = design.elements[i];
-  return e.type ? NAMES[e.type] : 'Khối ' + design.elements.slice(0, i + 1).filter(o => !o.type).length;
+  return e.type ? NAMES[e.type] : 'Block ' + design.elements.slice(0, i + 1).filter(o => !o.type).length;
 }
 function marks() {
   const e = design.elements[cur];
@@ -263,7 +271,7 @@ function marks() {
 function fields() {
   const e = design.elements[cur];
   FIELDS.forEach(k => { $(k).disabled = !e; if (document.activeElement !== $(k)) $(k).value = e ? e[k] : (k === 'color' ? '#ffffff' : ''); });
-  $('sel').textContent = e ? label(cur) : 'Chưa chọn phần tử';
+  $('sel').textContent = e ? label(cur) : 'Nothing selected';
   marks();
 }
 function sync() {
@@ -276,8 +284,8 @@ function sync() {
     pick.append(el('i', {style: `background:${e.color}`}), label(i));
     const act = (text, verb, off, fn) => { const b = el('button', {className: 'act', textContent: text, disabled: off, onclick: fn, title: verb}); b.setAttribute('aria-label', verb + ' ' + label(i)); return b; };
     const swap = d => { const a = design.elements; [a[i], a[i + d]] = [a[i + d], a[i]]; cur = i + d; sync(); };
-    li.append(pick, act('↑', 'Đưa xuống dưới', i === 0, () => swap(-1)), act('↓', 'Đưa lên trên', i === n - 1, () => swap(1)),
-      act('✕', 'Xoá', false, () => { design.elements.splice(i, 1); cur = i; sync(); }));
+    li.append(pick, act('↑', 'Send backward', i === 0, () => swap(-1)), act('↓', 'Bring forward', i === n - 1, () => swap(1)),
+      act('✕', 'Delete', false, () => { design.elements.splice(i, 1); cur = i; sync(); }));
     return li;
   }));
   $('count').textContent = `${n}/40`;
@@ -297,9 +305,9 @@ NAMES.forEach((name, type) => {
 });
 const recolor = (bg, a, b) => () => { const d = base(); d.background = bg; d.elements.forEach(e => e.color = e.color === '#ffffff' ? a : b); return d; };
 Object.entries({
-  'Mèo hồng': base,
-  'Đêm xanh': recolor('#06101f', '#e8f1ff', '#4cc9f0'),
-  'Giấy': recolor('#f2efe8', '#1c1c1c', '#d1495b'),
+  'Pink cat': base,
+  'Blue night': recolor('#06101f', '#e8f1ff', '#4cc9f0'),
+  'Paper': recolor('#f2efe8', '#1c1c1c', '#d1495b'),
 }).forEach(([name, make]) => {
   const thumb = el('canvas', {width: 152, height: 152}), b = el('button', {onclick: () => { design = make(); cur = 0; sync(); }});
   paint(thumb.getContext('2d'), make());
@@ -309,7 +317,7 @@ Object.entries({
 for (const [bar, list, set] of [['colorbar', INK, c => design.elements[cur].color = c], ['bgbar', BACK, c => design.background = c]])
   $(bar).prepend(...list.map(c => {
     const b = el('button', {value: c, style: `background:${c}`, onclick: () => { set(c); sync(); }});
-    b.setAttribute('aria-label', 'Màu ' + c);
+    b.setAttribute('aria-label', 'Colour ' + c);
     return b;
   }));
 
@@ -351,27 +359,46 @@ function dialog(title, body, buttons) {
   $('db').replaceChildren(...body);
   $('dm').replaceChildren(...buttons.map(([text, fn, primary]) =>
     el('button', {textContent: text, className: primary ? 'primary' : '', onclick: () => { $('dlg').close(); fn?.(); }})));
+  $('dlg').classList.remove('wide');
   $('dlg').showModal();
 }
 async function build() {
-  $('build').disabled = true; $('status').textContent = 'Đang đóng gói…';
+  $('build').disabled = true; $('status').textContent = 'Packaging…';
   try {
     const res = await fetch('build', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(design)});
     if (!res.ok || res.headers.get('content-type') !== 'application/zip') throw new Error(await res.text());
     const a = el('a', {href: URL.createObjectURL(await res.blob()), download: '15413_1_dial.zip'});
     a.click(); URL.revokeObjectURL(a.href);
-    $('status').textContent = 'Đã tải file cài';
-    dialog('Đã tải file cài', [el('p', {textContent: 'Cài lên đồng hồ:'}),
+    $('status').textContent = 'Downloaded';
+    dialog('Downloaded', [el('p', {textContent: 'Install on the watch:'}),
       el('pre', {textContent: './deploy.sh ~/Downloads/15413_1_dial.zip'}),
-      el('p', {textContent: 'Rồi trong Mibro Fit mở mặt "Abstract", xoá và bấm Installation.'})], [['Đóng', null, true]]);
+      el('p', {textContent: 'Then in Mibro Fit open the face "Abstract", delete it and tap Installation.'})], [['Close', null, true]]);
   } catch (err) {
-    $('status').textContent = 'Không đóng gói được';
-    dialog('Không đóng gói được', [el('p', {textContent: 'Server cần chạy bằng: zig build run'}), el('pre', {textContent: String(err.message).slice(0, 300)})], [['Đóng', null, true]]);
+    $('status').textContent = 'Packaging failed';
+    dialog('Packaging failed', [el('p', {textContent: 'The server must run with: zig build run'}), el('pre', {textContent: String(err.message).slice(0, 300)})], [['Close', null, true]]);
   } finally { $('build').disabled = !design.elements.length; }
 }
-$('build').onclick = () => dialog('Trước khi tải',
-  [el('p', {textContent: 'File build ra là code native chạy trên đồng hồ. Lỗi có thể làm đồng hồ treo hoặc bootloop, chưa biết cách cứu.'})],
-  [['Huỷ'], ['Tôi hiểu, tải về', build, true]]);
+$('build').onclick = () => dialog('Before downloading',
+  [el('p', {textContent: 'This file is native code that runs on the watch. A fault can freeze or bootloop it, and no recovery is known.'})],
+  [['Cancel'], ['I understand, download', build, true]]);
+
+$('stockbtn').onclick = async () => {
+  try {
+    const res = await fetch('stock');
+    if (!res.ok) throw new Error(await res.text());
+    const ids = await res.json();
+    const grid = el('div', {id: 'stock'});
+    grid.append(...ids.map(id => {
+      const a = el('a', {href: `stock/${id}.zip`, download: `${id}_dial.zip`});
+      a.append(el('img', {src: `stock/${id}.png`, alt: `Stock face ${id}`, loading: 'lazy', width: 110, height: 110}), id.split('_')[0]);
+      return a;
+    }));
+    dialog(`Stock faces (${ids.length})`, [el('p', {textContent: 'Compiled native faces from your dump: download and install, not editable here.'}), grid], [['Close', null, true]]);
+    $('dlg').classList.add('wide');
+  } catch (err) {
+    dialog('Stock faces unavailable', [el('p', {textContent: String(err.message).slice(0, 200)})], [['Close', null, true]]);
+  }
+};
 
 sync();
 setInterval(draw, 10000);
