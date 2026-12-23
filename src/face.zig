@@ -27,8 +27,11 @@ fn rgb565(s: []const u8) !u16 {
 /// Decodes one image and checks that header and pixel count agree.
 fn image(a: std.mem.Allocator, b64: []const u8) ![]u8 {
     const dec = std.base64.standard.Decoder;
-    const out = try a.alloc(u8, try dec.calcSizeForSlice(b64) + 4);
-    const n = out.len - 4;
+    const n = try dec.calcSizeForSlice(b64);
+    // the watch rejects files whose size is not a multiple of 4 (error 21), so pad before the CRC
+    const padded = std.mem.alignForward(usize, n, 4);
+    const out = try a.alloc(u8, padded + 4);
+    @memset(out, 0);
     try dec.decode(out[0..n], b64);
     if (n < 4) return error.BadImage;
     const h = std.mem.readInt(u32, out[0..4], .little);
@@ -37,7 +40,7 @@ fn image(a: std.mem.Allocator, b64: []const u8) ![]u8 {
     const ht: usize = h >> 21;
     if ((cf != 4 and cf != 5) or w < 1 or w > 360 or ht < 1 or ht > 360) return error.BadImage;
     if (n != 4 + w * ht * @as(usize, if (cf == 5) 3 else 2)) return error.BadImage;
-    std.mem.writeInt(u32, out[n..][0..4], Crc.hash(out[0..n]), .little);
+    std.mem.writeInt(u32, out[padded..][0..4], Crc.hash(out[0..padded]), .little);
     return out;
 }
 
@@ -71,7 +74,7 @@ fn header(a: std.mem.Allocator, d: Design) ![]u8 {
         try w.print("  {{{d}, {d}, {d}, {d}, {d}, {d}, {d}, {d}, {d}, {d}, {d}}},\n", .{ e.type, e.source, e.x, e.y, e.a, e.b, e.c, e.d, e.img, try rgb565(e.color), try rgb565(e.track) });
     }
     try w.writeAll("};\nstatic const char *const IMG[] = {\n");
-    for (0..d.images.len) |i| try w.print("  DIR \"u{d}.bin\",\n", .{i});
+    for (0..d.images.len) |i| try w.print("  DIR \"wf_50145_u{d}.bin\",\n", .{i});
     try w.writeAll("  \"\"};\n");
     return out.written();
 }
@@ -139,9 +142,11 @@ fn compile(a: std.mem.Allocator, io: Io, dir_path: []const u8, d: Design) ![]u8 
     });
     const so = try dir.readFileAlloc(io, "face.so", a, .limited(1 << 20));
     try checkElf(so);
-    const signed = try a.alloc(u8, so.len + 4);
+    const padded = std.mem.alignForward(usize, so.len, 4);
+    const signed = try a.alloc(u8, padded + 4);
+    @memset(signed, 0);
     @memcpy(signed[0..so.len], so);
-    std.mem.writeInt(u32, signed[so.len..][0..4], Crc.hash(so), .little);
+    std.mem.writeInt(u32, signed[padded..][0..4], Crc.hash(signed[0..padded]), .little);
     return signed;
 }
 
@@ -169,7 +174,7 @@ pub fn build(a: std.mem.Allocator, io: Io, base: []const u8, d: Design) ![]u8 {
     for (d.images, 0..) |b64, i| {
         total += b64.len / 4 * 3;
         if (total > 4 << 20) return error.ImagesTooLarge;
-        const path = try std.fmt.allocPrint(a, image_dir ++ "/u{d}.bin", .{i});
+        const path = try std.fmt.allocPrint(a, image_dir ++ "/wf_50145_u{d}.bin", .{i});
         try dir.writeFile(io, .{ .sub_path = path, .data = try image(a, b64) });
         try args.append(a, path);
     }
@@ -196,7 +201,7 @@ test "builds a face with every element type" {
     } };
     const so = try compile(a, std.testing.io, ".zig-cache/face-test", d);
     try std.testing.expectEqualSlices(u8, "\x7fELF", so[0..4]);
-    try std.testing.expectEqual(@as(usize, 11), (try image(a, px)).len);
+    try std.testing.expectEqual(@as(usize, 12), (try image(a, px)).len);
     try std.testing.expectError(error.BadImage, image(a, "BQQgAP//"));
     try std.testing.expectError(error.BadColor, header(a, .{ .background = "1;x()", .images = d.images, .elements = d.elements }));
     try std.testing.expectError(error.MissingImage, header(a, .{ .background = "#000000", .images = &.{}, .elements = d.elements }));
