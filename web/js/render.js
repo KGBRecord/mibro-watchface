@@ -50,7 +50,7 @@ function assets(e) {
   else if (e.kind === 'anim') list = (e.frames || [null]).map(f => cover(f, e.w, e.h));
   else if (e.kind === 'text') list = glyphs(e, [e.text || ' ']);
   else if (e.glyphs) list = e.glyphs.map(u => { const i = img(u), c = canvas(i?.naturalWidth || 1, i?.naturalHeight || 1); if (i) c.getContext('2d').drawImage(i, 0, 0); return c; });
-  else if (e.kind === 'weekday') { const d = e.text.trim().split(/\s+/); list = glyphs(e, Array.from({length: d.length === 12 ? 12 : 7}, (_, i) => d[i] || '?')); }
+  else if (e.kind === 'weekday') { const d = e.text.trim().split(/\s+/); list = glyphs(e, Array.from({length: d.length === 12 || d.length === 2 ? d.length : 7}, (_, i) => d[i] || '?')); }
   else if (e.kind === 'number') list = glyphs(e, [...'0123456789', ' ', '-']);
   else if (e.kind === 'hand') {
     const h = e.length + e.tail, i = e.data && img(e.data);
@@ -84,8 +84,12 @@ function paint(g, d, now = new Date()) {
     const [x, y, w] = box(e), a = assets(e);
     if (e.kind === 'number') {
       const max = 10 ** e.digits - 1, s = String(Math.min(v[e.source], max)).padStart(e.digits, e.pad ? '0' : ' ');
-      [...s].forEach((ch, i) => g.drawImage(a[ch === ' ' ? 10 : +ch], x + i * (a[0].width + e.gap), y));
-    } else if (e.kind === 'weekday') g.drawImage(a[a.length === 12 ? now.getMonth() : now.getDay()], x, y);
+      // same centring as number() in face/face.c; a[12] is an optional suffix picture
+      const step = a[0].width + e.gap, digits = s.trimStart(), blanks = s.length - digits.length;
+      const tail = e.suffix && a[12] ? e.gap + a[12].width : 0, x0 = x + Math.trunc((blanks * step - tail) / 2);
+      [...digits].forEach((ch, i) => g.drawImage(a[+ch], x0 + i * step, y));
+      if (tail) g.drawImage(a[12], x0 + digits.length * step, y);
+    } else if (e.kind === 'weekday') g.drawImage(a[a.length === 12 ? now.getMonth() : a.length === 2 ? +(now.getHours() >= 12) : now.getDay()], x, y);
     else if (e.kind === 'anim') g.drawImage(a[Math.floor(now.getTime() / e.ms) % a.length], x, y);
     else if (e.kind === 'hand') {
       const turn = e.source === 0 || e.source === 13 ? (v[0] % 12 * 60 + v[1]) / 720 : e.source === 2 ? v[2] / 60 : (v[1] * 60 + v[2]) / 3600;

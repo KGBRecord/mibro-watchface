@@ -26,7 +26,7 @@ function compile() {
     if (a.length) out.img = add(a);
     if (e.kind === 'weekday') out.a = a.length;
     if (e.kind === 'anim') Object.assign(out, {a: a.length, b: e.ms});
-    if (e.kind === 'number') Object.assign(out, {source: e.source, a: e.digits, b: e.pad, c: a[0].width + e.gap});
+    if (e.kind === 'number') Object.assign(out, {source: e.source, a: e.digits, b: e.pad, c: a[0].width + e.gap, d: e.suffix && a[12] ? e.gap + a[12].width : 0});
     if (e.kind === 'hand') Object.assign(out, {source: e.source === 13 ? 0 : e.source, a: Math.floor(a[0].width / 2), b: e.length});
     if (e.kind === 'ring') Object.assign(out, {x: e.x, y: e.y, source: e.source, a: e.radius, b: e.width, c: e.start, d: e.sweep, color: e.color, track: e.track});
     elements.push(out);

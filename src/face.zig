@@ -60,10 +60,11 @@ fn header(a: std.mem.Allocator, d: Design) ![]u8 {
                 break :blk @intCast(e.a);
             },
             2 => blk: {
-                if (e.a < 1 or e.a > 6) return error.BadDigitCount;
-                break :blk 12;
+                // six objects per element: digits plus the optional suffix (d > 0, 13th image)
+                if (e.a < 1 or e.a > 6 or (e.d > 0 and e.a > 5)) return error.BadDigitCount;
+                break :blk if (e.d > 0) 13 else 12;
             },
-            3 => if (e.a == 12) 12 else 7,
+            3 => if (e.a == 12 or e.a == 2) @intCast(e.a) else 7,
             5 => blk: {
                 if (e.a < 5 or e.a > 180 or e.b < 1 or e.b > e.a or e.c < 0 or e.c > 359 or e.d < 1 or e.d > 360) return error.BadRing;
                 break :blk 0;
@@ -191,10 +192,10 @@ test "builds a face with every element type" {
     const a = arena.allocator();
     // 1x1 true-colour-alpha image
     const px = "BQQgAP//fw==";
-    const d: Design = .{ .background = "#000000", .images = &@as([12][]const u8, @splat(px)), .elements = &.{
+    const d: Design = .{ .background = "#000000", .images = &@as([13][]const u8, @splat(px)), .elements = &.{
         .{ .type = 0, .x = 0, .y = 0 },
         .{ .type = 1, .x = 0, .y = 0, .a = 3, .b = 100 },
-        .{ .type = 2, .source = 5, .x = 0, .y = 0, .a = 5, .c = 10 },
+        .{ .type = 2, .source = 5, .x = 0, .y = 0, .a = 5, .c = 10, .d = 3 },
         .{ .type = 3, .x = 0, .y = 0 },
         .{ .type = 4, .source = 2, .x = 0, .y = 0 },
         .{ .type = 5, .source = 9, .x = 180, .y = 180, .a = 170, .b = 8, .c = 270, .d = 360 },

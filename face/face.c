@@ -149,7 +149,15 @@ static void number(const el_t *e, lv_obj_t **digit, int v) {
     if (v >= max) v = max - 1;
     for (int i = e->a - 1; i >= 0; i--, v /= 10) g[i] = v || i == e->a - 1 || e->b ? v % 10 : BLANK;
     if (neg) g[0] = MINUS;
-    for (int i = 0; i < e->a; i++) lv_img_set_src(digit[i], IMG[e->img + g[i]]);
+    // centre what is visible: leading blanks give up their room, d = width of the suffix (13th picture)
+    int blanks = 0;
+    for (int i = 0; i < e->a; i++) blanks += g[i] == BLANK;
+    int x = e->x + (blanks * e->c - e->d) / 2;
+    for (int i = 0; i < e->a; i++) {
+        lv_img_set_src(digit[i], IMG[e->img + g[i]]);
+        lv_obj_set_pos(digit[i], x + (i - blanks) * e->c, e->y);
+    }
+    if (e->d) lv_obj_set_pos(digit[e->a], x + (e->a - blanks) * e->c, e->y);
 }
 
 static void draw(int force) {
@@ -160,7 +168,7 @@ static void draw(int force) {
         int v;
         if (e->type == IMAGE) continue;
         if (e->type == ANIM) v = (t[6] * 1000 + ms) / e->b % e->a;
-        else if (e->type == WEEKDAY) v = e->a == 12 ? (t[2] + 11) % 12 : t[10] % 7;  // 12 pictures: month
+        else if (e->type == WEEKDAY) v = e->a == 12 ? (t[2] + 11) % 12 : e->a == 2 ? t[4] >= 12 : t[10] % 7;  // 12 pictures: month, 2: AM/PM
         else if (e->type == HAND && e->source == HOUR) v = t[4] % 12 * 300 + t[5] * 5;  // 0.1 degree units
         else if (e->type == HAND && e->source == MINUTE) v = t[5] * 60 + t[6];
         else if (e->type == HAND) v = t[6] * 60 + ms * 60 / 1000;
@@ -200,6 +208,7 @@ static int create(lv_obj_t **root) {
         last[i] = NONE - 1;
         if (e->type == NUMBER) {
             for (int k = 0; k < e->a; k++) obj[i][k] = image(bg, e->x + k * e->c, e->y, e->img + BLANK);
+            if (e->d) obj[i][(int)e->a] = image(bg, e->x + e->a * e->c, e->y, e->img + 12);
         } else if (e->type == RING) {
             lv_obj_t *o = obj[i][0] = lv_arc_create(bg, 0);
             lv_obj_set_pos(o, e->x - e->a, e->y - e->a);
