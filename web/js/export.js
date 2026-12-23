@@ -24,6 +24,7 @@ function compile() {
   for (const e of design.elements) {
     const [x, y] = box(e), a = e.kind === 'ring' ? [] : assets(e), out = {type: TYPE[e.kind], x, y};
     if (a.length) out.img = add(a);
+    if (e.kind === 'weekday') out.a = a.length;
     if (e.kind === 'anim') Object.assign(out, {a: a.length, b: e.ms});
     if (e.kind === 'number') Object.assign(out, {source: e.source, a: e.digits, b: e.pad, c: a[0].width + e.gap});
     if (e.kind === 'hand') Object.assign(out, {source: e.source === 13 ? 0 : e.source, a: Math.floor(a[0].width / 2), b: e.length});

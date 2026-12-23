@@ -63,7 +63,7 @@ fn header(a: std.mem.Allocator, d: Design) ![]u8 {
                 if (e.a < 1 or e.a > 6) return error.BadDigitCount;
                 break :blk 12;
             },
-            3 => 7,
+            3 => if (e.a == 12) 12 else 7,
             5 => blk: {
                 if (e.a < 5 or e.a > 180 or e.b < 1 or e.b > e.a or e.c < 0 or e.c > 359 or e.d < 1 or e.d > 360) return error.BadRing;
                 break :blk 0;
