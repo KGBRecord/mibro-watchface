@@ -1,0 +1,5 @@
+*.zip
+*.bin
+*.so
+*.o
+mibro-watchface

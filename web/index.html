@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Mibro face designer</title>
+<style>
+  body { font: 14px system-ui; background: #16161a; color: #eee; display: flex; gap: 24px; flex-wrap: wrap; padding: 24px }
+  canvas { border-radius: 50%; touch-action: none; width: 360px; height: 360px }
+  form { display: grid; gap: 8px; align-content: start; min-width: 240px }
+  label { display: flex; justify-content: space-between; gap: 12px }
+  input[type=number] { width: 80px }
+</style>
+<canvas id="c" width="360" height="360" tabindex="0" aria-label="Xem trước mặt đồng hồ. Phím mũi tên để dời phần tử đang chọn."></canvas>
+<form onsubmit="return false">
+  <label>Nền <input type="color" id="background"></label>
+  <label>Phần tử <select id="sel"></select></label>
+  <label>X <input type="number" id="x" min="0" max="359"></label>
+  <label>Y <input type="number" id="y" min="0" max="359"></label>
+  <label>Rộng <input type="number" id="w" min="1" max="360"></label>
+  <label>Cao <input type="number" id="h" min="1" max="360"></label>
+  <label>Bo góc <input type="number" id="radius" min="0" max="180"></label>
+  <label>Màu <input type="color" id="color"></label>
+  <button type="button" id="add">Thêm khối</button>
+  <button type="button" id="del">Xoá phần tử</button>
+  <button type="button" id="build">Build zip</button>
+  <output id="msg" role="status"></output>
+</form>
+<script>
+const $ = id => document.getElementById(id), ctx = $('c').getContext('2d');
+const NAMES = ['Khối', 'Giờ (chục)', 'Giờ (đơn vị)', 'Phút (chục)', 'Phút (đơn vị)', 'Ngày/tháng'];
+const MASK = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+const FIELDS = ['x', 'y', 'w', 'h', 'radius', 'color'];
+let design, cur = 0, drag;
+
+function rect(x, y, w, h, r, color) {
+  ctx.fillStyle = color; ctx.beginPath();
+  ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); ctx.fill();
+}
+function draw() {
+  rect(0, 0, 360, 360, 0, design.background);
+  const now = new Date(), two = n => String(n).padStart(2, '0');
+  const time = two(now.getHours()) + two(now.getMinutes());
+  design.elements.forEach((e, i) => {
+    if (e.type === 0) rect(e.x, e.y, e.w, e.h, e.radius, e.color);
+    else if (e.type < 5) {  // cùng công thức với digit() trong face.c
+      const t = Math.trunc(e.w / 5), half = Math.trunc(e.h / 2), ht = Math.trunc(t / 2), {w, h} = e;
+      [[ht,0,w-t,t], [w-t,ht,t,half-t], [w-t,half+ht,t,half-t], [ht,h-t,w-t,t],
+       [0,half+ht,t,half-t], [0,ht,t,half-t], [ht,half-ht,w-t,t]].forEach((b, s) => {
+        ctx.globalAlpha = MASK[time[e.type - 1]] >> s & 1 ? 1 : 30 / 255;
+        rect(e.x + b[0], e.y + b[1], b[2], b[3], e.radius, e.color);
+      });
+      ctx.globalAlpha = 1;
+    } else {  // font trên đồng hồ khác, đây chỉ là vị trí gần đúng
+      ctx.fillStyle = e.color; ctx.font = '18px system-ui'; ctx.textBaseline = 'top';
+      ctx.fillText(two(now.getDate()) + '/' + two(now.getMonth() + 1), e.x, e.y);
+    }
+    if (i === cur) { ctx.strokeStyle = '#3cf'; ctx.strokeRect(e.x, e.y, e.w, e.h); }
+  });
+}
+function sync() {
+  $('sel').replaceChildren(...design.elements.map((e, i) => new Option(`${i + 1}. ${NAMES[e.type]}`, i)));
+  $('sel').value = cur;
+  $('background').value = design.background;
+  const e = design.elements[cur];
+  if (e) FIELDS.forEach(k => $(k).value = e[k]);
+  draw();
+}
+const clamp = v => Math.max(0, Math.min(359, Math.round(v)));
+function move(x, y) { Object.assign(design.elements[cur], {x: clamp(x), y: clamp(y)}); sync(); }
+
+$('sel').onchange = () => { cur = +$('sel').value; sync(); };
+$('background').oninput = () => { design.background = $('background').value; draw(); };
+FIELDS.forEach(k => $(k).oninput = () => {
+  if (design.elements[cur]) design.elements[cur][k] = k === 'color' ? $(k).value : Math.round(+$(k).value);
+  draw();
+});
+$('add').onclick = () => {
+  cur = design.elements.push({type: 0, x: 150, y: 60, w: 60, h: 12, color: '#ff6ab0', radius: 6}) - 1; sync();
+};
+$('del').onclick = () => { design.elements.splice(cur, 1); cur = 0; sync(); };
+$('c').onpointerdown = ev => {
+  const x = ev.offsetX, y = ev.offsetY;
+  const i = design.elements.findLastIndex(e => x >= e.x && x <= e.x + e.w && y >= e.y && y <= e.y + e.h);
+  if (i < 0) return;
+  cur = i; drag = [x - design.elements[i].x, y - design.elements[i].y];
+  $('c').setPointerCapture(ev.pointerId); sync();
+};
+$('c').onpointermove = ev => drag && move(ev.offsetX - drag[0], ev.offsetY - drag[1]);
+$('c').onpointerup = $('c').onpointercancel = () => drag = null;
+$('c').onkeydown = ev => {
+  const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[ev.key];
+  const e = design.elements[cur];
+  if (d && e) { ev.preventDefault(); move(e.x + d[0], e.y + d[1]); }
+};
+$('build').onclick = async () => {
+  $('msg').textContent = 'Đang build…';
+  try {
+    const res = await fetch('build', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(design)});
+    if (!res.ok) throw new Error(await res.text());
+    const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(await res.blob()), download: '15413_1_dial.zip'});
+    a.click(); URL.revokeObjectURL(a.href);
+    $('msg').textContent = 'Xong.';
+  } catch (err) { $('msg').textContent = err.message; }
+};
+fetch('default.json').then(r => r.json()).then(d => { design = d; sync(); });
+</script>
