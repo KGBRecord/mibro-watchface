@@ -5,7 +5,7 @@ Web designer for Mibro Watch Lite 3 watch faces. Zig server, one HTML page, C fa
 ## Map
 
 - `main.zig`: web server, `POST /build`, face compile, zip
-- `web/index.html`: designer page; its 7-segment drawing must match `digit()` in `face/face.c`
+- `web/index.html`: designer page; every element becomes images or arcs; `compile()` must match the `el_t` table in `face/face.c`
 - `face/face.c`, `face/face.ld`: code that runs on the watch
 - `deploy.sh`: push a built zip to the Android phone
 - `docs/abi.md`: inferred face ABI

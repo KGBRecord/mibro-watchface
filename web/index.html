@@ -104,11 +104,22 @@
   }
   @media (pointer:coarse) { #hint span { display:none } }
   @media (prefers-reduced-motion:reduce) { * { transition:none !important } }
+  .field select, .field input[type=text] { width:100%; min-width:0; height:34px; border:0; background:none; color:var(--ink); font:inherit; outline:0; text-align:right }
+  .field input[type=text] { font-family:var(--mono) }
+  .field select option { background:var(--field) }
+  #props { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+  #props .wide { grid-column:1/-1 }
+  #props .file { grid-column:1/-1; padding:9px; border:1px dashed var(--mute); border-radius:6px; color:var(--mute) }
+  #props .file:hover { color:var(--ink) }
+  #props input[type=color] { width:28px; height:28px; padding:0; cursor:pointer }
+  #size { color:var(--mute); font-size:12px; margin-top:8px }
 </style>
 <header>
   <h1>MIBRO <span>FACE STUDIO</span></h1>
   <input id="name" placeholder="Name this watch face" aria-label="Watch face name" autocomplete="off">
   <span id="status" role="status"></span>
+  <button class="quiet" id="open">Open</button>
+  <button class="quiet" id="save">Save</button>
   <button class="quiet" id="stockbtn">Stock faces</button>
   <button class="primary" id="build">Download</button>
 </header>
@@ -118,7 +129,7 @@
       <canvas id="c" width="720" height="720" tabindex="0" aria-label="Watch face. Drag to move, arrow keys move 1 pixel, Shift 10 pixels, Delete removes."></canvas>
       <div id="empty"><strong>Empty face</strong><span>Pick a preset below</span></div>
     </div>
-    <p id="hint">Drag an element to move it<span> · arrows nudge · Delete removes</span></p>
+    <p id="hint">Drag to move<span> · arrows nudge · Delete removes</span> · health values shown are samples</p>
   </div>
   <div id="presets" role="group" aria-label="Presets"></div>
 </main>
@@ -127,220 +138,341 @@
   <section><h2>Layers <span id="count"></span></h2><ol id="layers"></ol></section>
 </aside>
 <aside id="right" aria-label="Properties">
-  <section><h2 id="sel">Nothing selected</h2>
-    <div class="pair">
-      <label class="field">X <input type="number" id="x" min="0" max="359" placeholder="0–359"></label>
-      <label class="field">Y <input type="number" id="y" min="0" max="359" placeholder="0–359"></label>
-    </div>
-    <div class="pair">
-      <label class="field">Width <input type="number" id="w" min="1" max="360" placeholder="1–360"></label>
-      <label class="field">Height <input type="number" id="h" min="1" max="360" placeholder="1–360"></label>
-    </div>
-    <div class="pair"><label class="field">Radius <input type="number" id="radius" min="0" max="180" placeholder="0–180"></label></div>
-    <div class="swatches" id="colorbar"><input type="color" id="color" aria-label="Element colour"></div>
-  </section>
-  <section><h2>Background</h2><div class="swatches" id="bgbar"><input type="color" id="background" aria-label="Background colour"></div></section>
+  <section><h2 id="sel">Nothing selected</h2><div id="props"></div></section>
+  <section><h2>Background</h2><div class="swatches"><input type="color" id="background" aria-label="Background colour" value="#000000"></div><p id="size"></p></section>
 </aside>
+<input type="file" id="file" hidden>
 <dialog id="dlg" aria-labelledby="dt"><h3 id="dt"></h3><div id="db"></div><menu id="dm"></menu></dialog>
-<script type="application/json" id="default">
-{
- "background": "#000000",
- "elements": [
-  {
-   "type": 1,
-   "x": 38,
-   "y": 125,
-   "w": 56,
-   "h": 110,
-   "color": "#ffffff",
-   "radius": 5
-  },
-  {
-   "type": 2,
-   "x": 104,
-   "y": 125,
-   "w": 56,
-   "h": 110,
-   "color": "#ffffff",
-   "radius": 5
-  },
-  {
-   "type": 3,
-   "x": 200,
-   "y": 125,
-   "w": 56,
-   "h": 110,
-   "color": "#ff6ab0",
-   "radius": 5
-  },
-  {
-   "type": 4,
-   "x": 266,
-   "y": 125,
-   "w": 56,
-   "h": 110,
-   "color": "#ff6ab0",
-   "radius": 5
-  },
-  {
-   "type": 0,
-   "x": 174,
-   "y": 155,
-   "w": 12,
-   "h": 12,
-   "color": "#ff6ab0",
-   "radius": 6
-  },
-  {
-   "type": 0,
-   "x": 174,
-   "y": 193,
-   "w": 12,
-   "h": 12,
-   "color": "#ff6ab0",
-   "radius": 6
-  },
-  {
-   "type": 5,
-   "x": 158,
-   "y": 265,
-   "w": 44,
-   "h": 20,
-   "color": "#ffffff",
-   "radius": 0
-  }
- ]
-}
-</script>
 <script>
 const $ = id => document.getElementById(id), ctx = $('c').getContext('2d');
-const NAMES = ['Block', 'Hour tens', 'Hour units', 'Min tens', 'Min units', 'Date'];
-const MASK = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
-const SIZE = [[60,12],[56,110],[56,110],[56,110],[56,110],[44,20]];
-const FIELDS = ['x', 'y', 'w', 'h', 'radius', 'color'];
-const base = () => JSON.parse($('default').textContent);
-const GLYPH = ['▬', '1·', '·2', '3·', '·4', '23/12'];
-const INK = ['#ffffff', '#ff6ab0', '#ff6a3d', '#ffc857', '#8ee3a1', '#4cc9f0'];
-const BACK = ['#000000', '#06101f', '#14231c', '#2a0f14', '#f2efe8'];
-let design = {background: '#000000', elements: []}, cur = 0, drag, guides = [];
-
 const el = (tag, props) => Object.assign(document.createElement(tag), props);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v) || 0));
+const canvas = (w, h) => el('canvas', {width: Math.max(1, Math.min(360, Math.round(w))), height: Math.max(1, Math.min(360, Math.round(h)))});
 
-function paint(g, d) {
-  const rect = (x, y, w, h, r, color) => {
-    g.fillStyle = color; g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); g.fill();
-  };
+// index = enum in face/face.c
+const SOURCES = ['Hour (24h)', 'Minute', 'Second', 'Day', 'Month', 'Steps', 'Calories', 'Heart rate', 'SpO2', 'Battery', 'Temperature', 'Steps goal %', 'Calorie goal %', 'Hour (12h)'];
+const FONTS = ['Seven segment', 'system-ui', 'Georgia', 'ui-monospace', 'Impact', 'Arial Rounded MT Bold', 'Didot', 'Futura'];
+const MASK = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+const KINDS = {
+  block: {name: 'Block', icon: '▬', d: {w: 80, h: 16, radius: 8, color: '#ffffff'}},
+  image: {name: 'Image', icon: '▣', d: {w: 120, h: 120}, file: 'image/*'},
+  background: {name: 'Backdrop', icon: '◉', d: {w: 360, h: 360}, file: 'image/*'},
+  text: {name: 'Text', icon: 'Aa', d: {text: 'MIBRO', size: 28, font: 'system-ui', color: '#ffffff'}},
+  number: {name: 'Number', icon: '12', d: {source: 0, digits: 2, pad: 1, size: 80, gap: 4, font: 'Seven segment', color: '#ffffff'}},
+  weekday: {name: 'Weekday', icon: 'MO', d: {size: 26, font: 'system-ui', text: 'SUN MON TUE WED THU FRI SAT', color: '#ffffff'}},
+  hand: {name: 'Hand', icon: '↑', d: {source: 1, length: 140, width: 8, tail: 24, color: '#ffffff'}, file: 'image/*'},
+  ring: {name: 'Ring', icon: '◔', d: {source: 11, radius: 170, width: 10, start: 270, sweep: 360, color: '#ff6a3d', track: '#282522'}},
+  anim: {name: 'Animation', icon: '▶', d: {w: 200, h: 200, ms: 100}, file: 'image/gif,image/png,image/jpeg,image/webp'},
+};
+const LIMITS = {x: [0, 359], y: [0, 359], w: [1, 360], h: [1, 360], radius: [0, 180], size: [8, 240], digits: [1, 6], gap: [-20, 60], length: [10, 180], width: [1, 60], tail: [0, 90], start: [0, 359], sweep: [1, 360], ms: [50, 2000]};
+const LABELS = {x: 'X', y: 'Y', w: 'Width', h: 'Height', radius: 'Radius', size: 'Size', digits: 'Digits', gap: 'Gap', length: 'Length', width: 'Thick', tail: 'Tail', start: 'Start°', sweep: 'Sweep°', ms: 'ms/frame', source: 'Shows', font: 'Font', text: 'Text', pad: 'Zeros', color: 'Colour', track: 'Track'};
+
+let design = {background: '#000000', elements: []}, cur = 0, drag, guides = [];
+const images = new Map();  // data URL -> loaded <img>
+function img(url) {
+  let i = images.get(url);
+  if (!i) { i = new Image(); i.onload = () => { cache.clear(); sync(); }; i.src = url; images.set(url, i); }
+  return i.complete && i.naturalWidth ? i : null;
+}
+
+function cover(url, w, h) {
+  const c = canvas(w, h), i = url && img(url), g = c.getContext('2d');
+  if (i) {
+    const k = Math.max(c.width / i.naturalWidth, c.height / i.naturalHeight);
+    g.drawImage(i, (c.width - i.naturalWidth * k) / 2, (c.height - i.naturalHeight * k) / 2, i.naturalWidth * k, i.naturalHeight * k);
+  } else {
+    g.strokeStyle = '#8d877d'; g.setLineDash([6, 4]); g.strokeRect(1, 1, c.width - 2, c.height - 2);
+  }
+  return c;
+}
+function segments(g, w, h, value) {
+  const t = Math.trunc(w / 5), half = Math.trunc(h / 2), a = Math.trunc(t / 2);
+  const box = [[a,0,w-t,t], [w-t,a,t,half-t], [w-t,half+a,t,half-t], [a,h-t,w-t,t], [0,half+a,t,half-t], [0,a,t,half-t], [a,half-a,w-t,t]];
+  const bits = value === '-' ? 0x40 : MASK[value];
+  box.forEach((b, s) => { if (bits >> s & 1) { g.beginPath(); g.roundRect(...b, t / 2); g.fill(); } });
+}
+function glyphs(e, list) {
+  const font = `600 ${e.size}px "${e.font}", system-ui`, probe = canvas(1, 1).getContext('2d');
+  probe.font = font;
+  const seg = e.font === 'Seven segment' && e.kind === 'number';
+  const w = seg ? e.size * .55 : Math.ceil(Math.max(...list.map(s => probe.measureText(s).width))) + 2;
+  return list.map(s => {
+    const c = canvas(w, seg ? e.size : e.size * 1.2), g = c.getContext('2d');
+    g.fillStyle = e.color;
+    if (s === ' ') return c;
+    if (seg) segments(g, c.width, c.height, s === '-' ? s : +s);
+    else { g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, c.width / 2, c.height / 2); }
+    return c;
+  });
+}
+
+const cache = new Map();  // element -> {key, list}
+function assets(e) {
+  const key = JSON.stringify({...e, x: 0, y: 0});
+  const hit = cache.get(e);
+  if (hit?.key === key) return hit.list;
+  let list = [];
+  if (e.kind === 'block') {
+    const c = canvas(e.w, e.h), g = c.getContext('2d');
+    g.fillStyle = e.color; g.beginPath(); g.roundRect(0, 0, c.width, c.height, Math.min(e.radius, c.width / 2, c.height / 2)); g.fill();
+    list = [c];
+  } else if (e.kind === 'image' || e.kind === 'background') list = [cover(e.data, e.w, e.h)];
+  else if (e.kind === 'anim') list = (e.frames || [null]).map(f => cover(f, e.w, e.h));
+  else if (e.kind === 'text') list = glyphs(e, [e.text || ' ']);
+  else if (e.kind === 'weekday') { const d = e.text.trim().split(/\s+/); list = glyphs(e, Array.from({length: 7}, (_, i) => d[i] || '?')); }
+  else if (e.kind === 'number') list = glyphs(e, [...'0123456789', ' ', '-']);
+  else if (e.kind === 'hand') {
+    const h = e.length + e.tail, i = e.data && img(e.data);
+    const c = canvas(i ? i.naturalWidth * h / i.naturalHeight : e.width, h), g = c.getContext('2d');
+    if (i) g.drawImage(i, 0, 0, c.width, c.height);
+    else { g.fillStyle = e.color; g.beginPath(); g.roundRect(0, 0, c.width, c.height, c.width / 2); g.fill(); }
+    list = [c];
+  }
+  cache.set(e, {key, list});
+  return list;
+}
+
+// top-left corner and size on the watch; e.x/e.y is always the centre (pivot for hands)
+function box(e) {
+  if (e.kind === 'ring') return [e.x - e.radius, e.y - e.radius, 2 * e.radius, 2 * e.radius];
+  const a = assets(e)[0];
+  if (e.kind === 'hand') return [e.x - Math.floor(a.width / 2), e.y - e.length, a.width, a.height];
+  const w = e.kind === 'number' ? e.digits * a.width + (e.digits - 1) * e.gap : a.width;
+  return [Math.round(e.x - w / 2), Math.round(e.y - a.height / 2), w, a.height];
+}
+
+function values(now) {
+  const h = now.getHours();
+  return [h, now.getMinutes(), now.getSeconds(), now.getDate(), now.getMonth() + 1, 6543, 321, 72, 98, 80, 27, 65, 45, h % 12 || 12];
+}
+function paint(g, d, now = new Date()) {
   g.setTransform(g.canvas.width / 360, 0, 0, g.canvas.width / 360, 0, 0);
-  rect(0, 0, 360, 360, 0, d.background);
-  const now = new Date(), two = n => String(n).padStart(2, '0');
-  const time = two(now.getHours()) + two(now.getMinutes());
+  g.fillStyle = d.background; g.fillRect(0, 0, 360, 360);
+  const v = values(now);
   for (const e of d.elements) {
-    if (e.type === 0) rect(e.x, e.y, e.w, e.h, e.radius, e.color);
-    else if (e.type < 5) {  // same formula and integer division as digit() in face.c
-      const {w, h} = e, t = Math.trunc(w / 5), half = Math.trunc(h / 2), a = Math.trunc(t / 2);
-      [[a,0,w-t,t], [w-t,a,t,half-t], [w-t,half+a,t,half-t], [a,h-t,w-t,t],
-       [0,half+a,t,half-t], [0,a,t,half-t], [a,half-a,w-t,t]].forEach((b, s) => {
-        g.globalAlpha = MASK[time[e.type - 1]] >> s & 1 ? 1 : 30 / 255;
-        rect(e.x + b[0], e.y + b[1], b[2], b[3], e.radius, e.color);
-      });
-      g.globalAlpha = 1;
-    } else {  // the watch font differs; position is approximate
-      g.fillStyle = e.color; g.font = '18px system-ui'; g.textBaseline = 'top';
-      g.fillText(two(now.getDate()) + '/' + two(now.getMonth() + 1), e.x, e.y);
-    }
+    const [x, y, w] = box(e), a = assets(e);
+    if (e.kind === 'number') {
+      const max = 10 ** e.digits - 1, s = String(Math.min(v[e.source], max)).padStart(e.digits, e.pad ? '0' : ' ');
+      [...s].forEach((ch, i) => g.drawImage(a[ch === ' ' ? 10 : +ch], x + i * (a[0].width + e.gap), y));
+    } else if (e.kind === 'weekday') g.drawImage(a[now.getDay()], x, y);
+    else if (e.kind === 'anim') g.drawImage(a[Math.floor(now.getTime() / e.ms) % a.length], x, y);
+    else if (e.kind === 'hand') {
+      const turn = e.source === 0 || e.source === 13 ? (v[0] % 12 * 60 + v[1]) / 720 : e.source === 2 ? v[2] / 60 : (v[1] * 60 + v[2]) / 3600;
+      g.save(); g.translate(e.x, e.y); g.rotate(turn * 2 * Math.PI); g.drawImage(a[0], x - e.x, y - e.y); g.restore();
+    } else if (e.kind === 'ring') {
+      const from = (e.start) * Math.PI / 180, pct = Math.min(v[e.source], 100) / 100;
+      for (const [color, part] of [[e.track, 1], [e.color, pct]]) {
+        g.strokeStyle = color; g.lineWidth = e.width; g.lineCap = 'round'; g.beginPath();
+        g.arc(e.x, e.y, Math.max(0, e.radius - e.width / 2), from, from + e.sweep * part * Math.PI / 180); g.stroke();
+      }
+    } else g.drawImage(a[0], x, y);
   }
 }
 function draw() {
   paint(ctx, design);
   ctx.strokeStyle = '#ff6a3d'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
   const s = design.elements[cur];
-  if (s) ctx.strokeRect(s.x - 3, s.y - 3, s.w + 6, s.h + 6);
+  if (s) { const [x, y, w, h] = box(s); ctx.strokeRect(x - 3, y - 3, w + 6, h + 6); }
   for (const v of guides) { ctx.beginPath(); ctx.moveTo(...(v ? [180, 0] : [0, 180])); ctx.lineTo(...(v ? [180, 360] : [360, 180])); ctx.stroke(); }
   ctx.setLineDash([]);
 }
-function label(i) {
+const label = i => {
   const e = design.elements[i];
-  return e.type ? NAMES[e.type] : 'Block ' + design.elements.slice(0, i + 1).filter(o => !o.type).length;
+  return (e.kind === 'number' || e.kind === 'hand' || e.kind === 'ring') ? `${KINDS[e.kind].name}: ${SOURCES[e.source]}` : `${KINDS[e.kind].name} ${i + 1}`;
+};
+
+function pixels(c) {  // LVGL v7 raw image: 4-byte header, RGB565 (+ alpha)
+  const {width: w, height: h} = c, p = c.getContext('2d').getImageData(0, 0, w, h).data;
+  let alpha = false;
+  for (let i = 3; i < p.length; i += 4) if (p[i] < 255) { alpha = true; break; }
+  const n = alpha ? 3 : 2, out = new Uint8Array(4 + w * h * n);
+  new DataView(out.buffer).setUint32(0, ((alpha ? 5 : 4) | w << 10 | h << 21) >>> 0, true);
+  for (let i = 0, o = 4; i < p.length; i += 4, o += n) {
+    const v = (p[i] >> 3) << 11 | (p[i + 1] >> 2) << 5 | p[i + 2] >> 3;
+    out[o] = v & 255; out[o + 1] = v >> 8;
+    if (alpha) out[o + 2] = p[i + 3];
+  }
+  return out;
 }
-function marks() {
-  const e = design.elements[cur];
-  for (const [bar, value] of [['colorbar', e?.color], ['bgbar', design.background]])
-    $(bar).querySelectorAll('button').forEach(b => { b.disabled = bar === 'colorbar' && !e; b.setAttribute('aria-pressed', b.value === value); });
+function compile() {
+  const list = [], sets = new Map(), elements = [];
+  let bytes = 0;
+  const add = canvases => {
+    const raw = canvases.map(pixels).map(b => btoa(Array.from({length: Math.ceil(b.length / 8192)}, (_, i) => String.fromCharCode(...b.subarray(i * 8192, i * 8192 + 8192))).join('')));
+    const key = raw.join();
+    if (!sets.has(key)) { sets.set(key, list.length); list.push(...raw); bytes += raw.reduce((s, r) => s + r.length * .75, 0); }
+    return sets.get(key);
+  };
+  const TYPE = {block: 0, image: 0, background: 0, text: 0, anim: 1, number: 2, weekday: 3, hand: 4, ring: 5};
+  for (const e of design.elements) {
+    const [x, y] = box(e), a = e.kind === 'ring' ? [] : assets(e), out = {type: TYPE[e.kind], x, y};
+    if (a.length) out.img = add(a);
+    if (e.kind === 'anim') Object.assign(out, {a: a.length, b: e.ms});
+    if (e.kind === 'number') Object.assign(out, {source: e.source, a: e.digits, b: e.pad, c: a[0].width + e.gap});
+    if (e.kind === 'hand') Object.assign(out, {source: e.source === 13 ? 0 : e.source, a: Math.floor(a[0].width / 2), b: e.length});
+    if (e.kind === 'ring') Object.assign(out, {x: e.x, y: e.y, source: e.source, a: e.radius, b: e.width, c: e.start, d: e.sweep, color: e.color, track: e.track});
+    elements.push(out);
+  }
+  return {design: {background: design.background, images: list, elements}, bytes};
+}
+
+const read = file => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+function pick(accept, multiple, done) {
+  const f = $('file');
+  Object.assign(f, {accept, multiple, value: '', onchange: async () => {
+    try { if (f.files.length) await done([...f.files]); }
+    catch (err) { dialog('Could not read the file', [el('p', {textContent: String(err.message).slice(0, 200)})], [['Close', null, true]]); }
+  }});
+  f.click();
+}
+async function frames(files) {
+  if (files.length === 1 && files[0].type === 'image/gif' && window.ImageDecoder) {
+    const dec = new ImageDecoder({data: await files[0].arrayBuffer(), type: 'image/gif'});
+    await dec.tracks.ready; await dec.completed;
+    const total = dec.tracks.selectedTrack.frameCount, n = Math.min(total, 24), out = [];
+    for (let i = 0; i < n; i++) {
+      const {image} = await dec.decode({frameIndex: Math.floor(i * total / n)});
+      const k = Math.min(1, 360 / Math.max(image.displayWidth, image.displayHeight));
+      const c = canvas(image.displayWidth * k, image.displayHeight * k);
+      c.getContext('2d').drawImage(image, 0, 0, c.width, c.height); image.close(); out.push(c.toDataURL());
+    }
+    return out;
+  }
+  return Promise.all(files.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true})).slice(0, 24).map(read));
+}
+function choose(e) {
+  pick(KINDS[e.kind].file, e.kind === 'anim', async files => {
+    if (e.kind === 'anim') e.frames = await frames(files); else e.data = await read(files[0]);
+    sync();
+  });
+}
+
+function control(e, k) {
+  const wrap = el('label', {className: 'field', textContent: LABELS[k] + ' '});
+  let input;
+  if (k === 'source' || k === 'font' || k === 'pad') {
+    wrap.classList.add('wide');
+    const allowed = e.kind === 'hand' ? [0, 1, 2] : e.kind === 'ring' ? [11, 12, 9, 2] : SOURCES.map((_, i) => i);
+    const opts = k === 'pad' ? [[1, 'Leading zeros'], [0, 'No leading zeros']] : k === 'source' ? allowed.map(i => [i, SOURCES[i]])
+      : FONTS.filter(f => f !== 'Seven segment' || e.kind === 'number').map(f => [f, f]);
+    input = el('select');
+    input.append(...opts.map(([value, text]) => el('option', {value, textContent: text})));
+  } else if (k === 'color' || k === 'track') input = el('input', {type: 'color'});
+  else if (k === 'text') { wrap.classList.add('wide'); input = el('input', {type: 'text', maxLength: 60, placeholder: 'Type text'}); }
+  else input = el('input', {type: 'number', min: LIMITS[k][0], max: LIMITS[k][1]});
+  input.id = 'p-' + k; input.value = e[k];
+  input.oninput = () => {
+    if (input.value === '' && k !== 'text') return;
+    e[k] = k === 'text' || k === 'font' || input.type === 'color' ? input.value : k === 'source' || k === 'pad' ? +input.value : clamp(input.value, ...LIMITS[k]);
+    draw(); size();
+  };
+  if (k === 'source') input.onchange = sync;
+  wrap.append(input);
+  return wrap;
 }
 function fields() {
   const e = design.elements[cur];
-  FIELDS.forEach(k => { $(k).disabled = !e; if (document.activeElement !== $(k)) $(k).value = e ? e[k] : (k === 'color' ? '#ffffff' : ''); });
   $('sel').textContent = e ? label(cur) : 'Nothing selected';
-  marks();
+  if (!e) return $('props').replaceChildren();
+  const nodes = ['x', 'y', ...Object.keys(KINDS[e.kind].d)].map(k => control(e, k));
+  if (KINDS[e.kind].file) nodes.push(el('button', {className: 'file', textContent: e.kind === 'anim' ? 'Choose a GIF or frame images' : e.kind === 'hand' ? 'Use a hand image' : 'Choose an image', onclick: () => choose(e)}));
+  $('props').replaceChildren(...nodes);
+}
+let bytes = 0;
+function size() {
+  bytes = design.elements.length ? compile().bytes : 0;
+  const bad = bytes > 4 << 20;
+  $('size').textContent = `Images ${(bytes / 1048576).toFixed(2)} of 4 MB${bad ? ': too large' : ''}`;
+  $('build').disabled = bad || !design.elements.length || design.elements.some(e => e.kind !== 'hand' && KINDS[e.kind].file && !e.data && !e.frames);
 }
 function sync() {
   cur = Math.max(0, Math.min(cur, design.elements.length - 1));
   const n = design.elements.length;
   $('layers').replaceChildren(...design.elements.map((e, i) => {
     const li = el('li', {className: i === cur ? 'on' : ''});
-    const pick = el('button', {className: 'pick', onclick: () => { cur = i; sync(); }});
-    pick.setAttribute('aria-pressed', i === cur);
-    pick.append(el('i', {style: `background:${e.color}`}), label(i));
+    const sel = el('button', {className: 'pick', onclick: () => { cur = i; sync(); }});
+    sel.setAttribute('aria-pressed', i === cur);
+    sel.append(el('i', {style: `background:${e.color || '#8d877d'}`}), label(i));
     const act = (text, verb, off, fn) => { const b = el('button', {className: 'act', textContent: text, disabled: off, onclick: fn, title: verb}); b.setAttribute('aria-label', verb + ' ' + label(i)); return b; };
     const swap = d => { const a = design.elements; [a[i], a[i + d]] = [a[i + d], a[i]]; cur = i + d; sync(); };
-    li.append(pick, act('↑', 'Send backward', i === 0, () => swap(-1)), act('↓', 'Bring forward', i === n - 1, () => swap(1)),
+    li.append(sel, act('↑', 'Send backward', i === 0, () => swap(-1)), act('↓', 'Bring forward', i === n - 1, () => swap(1)),
       act('✕', 'Delete', false, () => { design.elements.splice(i, 1); cur = i; sync(); }));
     return li;
   }));
   $('count').textContent = `${n}/40`;
   $('empty').hidden = !!n;
-  $('build').disabled = !n;
-  [...$('lib').children].forEach((b, t) => b.disabled = n >= 40 || (t > 0 && t < 5 && design.elements.some(e => e.type === t)));
+  [...$('lib').children].forEach(b => b.disabled = n >= 40);
   $('background').value = design.background;
-  fields(); draw();
+  fields(); size(); draw();
 }
-NAMES.forEach((name, type) => {
+const make = (kind, props) => ({kind, x: 180, y: 180, ...KINDS[kind].d, ...props});
+for (const [kind, k] of Object.entries(KINDS)) {
   const b = el('button', {onclick: () => {
-    const [w, h] = SIZE[type];
-    cur = design.elements.push({type, x: 180 - w / 2, y: 180 - h / 2, w, h, color: '#ffffff', radius: 5}) - 1; sync();
+    const e = make(kind);
+    if (kind === 'background') { design.elements.unshift(e); cur = 0; } else cur = design.elements.push(e) - 1;
+    sync();
+    if (k.file && kind !== 'hand') choose(e);
   }});
-  b.append(el('b', {textContent: GLYPH[type]}), name);
+  b.append(el('b', {textContent: k.icon}), k.name);
   $('lib').append(b);
-});
-const recolor = (bg, a, b) => () => { const d = base(); d.background = bg; d.elements.forEach(e => e.color = e.color === '#ffffff' ? a : b); return d; };
-Object.entries({
-  'Pink cat': base,
-  'Blue night': recolor('#06101f', '#e8f1ff', '#4cc9f0'),
-  'Paper': recolor('#f2efe8', '#1c1c1c', '#d1495b'),
-}).forEach(([name, make]) => {
-  const thumb = el('canvas', {width: 152, height: 152}), b = el('button', {onclick: () => { design = make(); cur = 0; sync(); }});
-  paint(thumb.getContext('2d'), make());
+}
+
+const num = (source, x, y, size, props) => make('number', {source, x, y, size, ...props});
+const PRESETS = {
+  'Digital': () => ({background: '#000000', elements: [
+    num(0, 110, 170, 110), num(1, 250, 170, 110, {color: '#ff6ab0'}),
+    make('block', {x: 180, y: 150, w: 10, h: 10, color: '#ff6ab0'}), make('block', {x: 180, y: 190, w: 10, h: 10, color: '#ff6ab0'}),
+    make('weekday', {x: 135, y: 268}), num(3, 225, 268, 26, {font: 'system-ui', gap: 0})]}),
+  'Analog': () => ({background: '#06101f', elements: [
+    ...[[180, 24, 6, 22], [180, 336, 6, 22], [24, 180, 22, 6], [336, 180, 22, 6]].map(([x, y, w, h]) => make('block', {x, y, w, h, radius: 3, color: '#e8f1ff'})),
+    make('text', {y: 96, text: 'MIBRO', size: 22}), make('weekday', {y: 262, color: '#4cc9f0'}),
+    make('hand', {source: 0, length: 90, width: 12}), make('hand', {source: 1, length: 140, width: 8}),
+    make('hand', {source: 2, length: 155, width: 3, tail: 30, color: '#ff6a3d'})]}),
+  'Sport': () => ({background: '#000000', elements: [
+    make('ring', {source: 11, radius: 176}), make('ring', {source: 12, radius: 160, color: '#8ee3a1'}),
+    num(0, 122, 150, 96, {font: 'Impact'}), num(1, 238, 150, 96, {font: 'Impact', color: '#ffc857'}),
+    make('text', {x: 110, y: 238, text: 'STEPS', size: 16, color: '#8d877d'}), num(5, 110, 264, 26, {digits: 5, pad: 0, font: 'system-ui', gap: 0}),
+    make('text', {x: 250, y: 238, text: 'BPM', size: 16, color: '#8d877d'}), num(7, 250, 264, 26, {digits: 3, pad: 0, font: 'system-ui', gap: 0}),
+    num(9, 180, 62, 24, {digits: 3, pad: 0, font: 'system-ui', gap: 0}), make('text', {x: 180, y: 88, text: 'BATTERY', size: 13, color: '#8d877d'})]}),
+};
+for (const [name, build] of Object.entries(PRESETS)) {
+  const thumb = el('canvas', {width: 152, height: 152}), b = el('button', {onclick: () => { design = build(); cur = 0; $('name').value = name; sync(); }});
+  paint(thumb.getContext('2d'), build(), new Date(2026, 0, 5, 10, 9, 36));
   b.append(thumb, name);
   $('presets').append(b);
-});
-for (const [bar, list, set] of [['colorbar', INK, c => design.elements[cur].color = c], ['bgbar', BACK, c => design.background = c]])
-  $(bar).prepend(...list.map(c => {
-    const b = el('button', {value: c, style: `background:${c}`, onclick: () => { set(c); sync(); }});
-    b.setAttribute('aria-label', 'Colour ' + c);
-    return b;
-  }));
+}
+$('background').oninput = () => { design.background = $('background').value; draw(); };
 
-FIELDS.forEach(k => $(k).oninput = () => {
-  const e = design.elements[cur], i = $(k);
-  if (!e || i.value === '') return;
-  e[k] = k === 'color' ? i.value : clamp(i.value, +i.min, +i.max);
-  draw(); marks();
+$('save').onclick = () => {
+  const a = el('a', {href: URL.createObjectURL(new Blob([JSON.stringify({name: $('name').value, ...design})], {type: 'application/json'})), download: 'face.json'});
+  a.click(); URL.revokeObjectURL(a.href);
+};
+$('open').onclick = () => pick('application/json', false, async ([file]) => {
+  const d = JSON.parse(await file.text());
+  if (!Array.isArray(d.elements) || d.elements.length > 40 || !d.elements.every(e => e && Object.hasOwn(KINDS, e.kind))
+      || !d.elements.every(e => [e.data, ...(e.frames || [])].every(u => u == null || String(u).startsWith('data:image/')))) throw new Error('Not a face project file');
+  $('name').value = String(d.name || '');
+  design = {background: String(d.background), elements: d.elements.map(e => make(e.kind, e))}; cur = 0; sync();
 });
-$('background').oninput = () => { design.background = $('background').value; draw(); marks(); };
 
 function move(x, y, snap) {
   const e = design.elements[cur];
   guides = [];
-  if (snap && Math.abs(x + e.w / 2 - 180) < 6) { x = 180 - e.w / 2; guides.push(1); }
-  if (snap && Math.abs(y + e.h / 2 - 180) < 6) { y = 180 - e.h / 2; guides.push(0); }
+  if (snap && Math.abs(x - 180) < 6) { x = 180; guides.push(1); }
+  if (snap && Math.abs(y - 180) < 6) { y = 180; guides.push(0); }
   e.x = clamp(x, 0, 359); e.y = clamp(y, 0, 359);
-  fields(); draw();
+  if ($('p-x')) { $('p-x').value = e.x; $('p-y').value = e.y; }
+  draw();
 }
 const point = ev => [ev.offsetX * 360 / $('c').clientWidth, ev.offsetY * 360 / $('c').clientHeight];
+function hits(e, x, y) {
+  if (e.kind === 'ring') return Math.abs(Math.hypot(x - e.x, y - e.y) - e.radius + e.width / 2) <= e.width / 2 + 6;
+  const [l, t, w, h] = box(e);
+  return x >= l && x <= l + w && y >= t && y <= t + h;
+}
 $('c').onpointerdown = ev => {
   const [x, y] = point(ev);
-  const i = design.elements.findLastIndex(e => x >= e.x && x <= e.x + e.w && y >= e.y && y <= e.y + e.h);
+  const i = design.elements.findLastIndex(e => hits(e, x, y));
   if (i < 0) return;
   cur = i; drag = [x - design.elements[i].x, y - design.elements[i].y];
   $('c').setPointerCapture(ev.pointerId); sync();
@@ -365,7 +497,7 @@ function dialog(title, body, buttons) {
 async function build() {
   $('build').disabled = true; $('status').textContent = 'Packaging…';
   try {
-    const res = await fetch('build', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(design)});
+    const res = await fetch('build', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(compile().design)});
     if (!res.ok || res.headers.get('content-type') !== 'application/zip') throw new Error(await res.text());
     const a = el('a', {href: URL.createObjectURL(await res.blob()), download: '15413_1_dial.zip'});
     a.click(); URL.revokeObjectURL(a.href);
@@ -376,7 +508,7 @@ async function build() {
   } catch (err) {
     $('status').textContent = 'Packaging failed';
     dialog('Packaging failed', [el('p', {textContent: 'The server must run with: zig build run'}), el('pre', {textContent: String(err.message).slice(0, 300)})], [['Close', null, true]]);
-  } finally { $('build').disabled = !design.elements.length; }
+  } finally { size(); }
 }
 $('build').onclick = () => dialog('Before downloading',
   [el('p', {textContent: 'This file is native code that runs on the watch. A fault can freeze or bootloop it, and no recovery is known.'})],
@@ -401,5 +533,6 @@ $('stockbtn').onclick = async () => {
 };
 
 sync();
-setInterval(draw, 10000);
+document.fonts.ready.then(() => { cache.clear(); sync(); });
+setInterval(() => { if (!drag) draw(); }, 100);
 </script>

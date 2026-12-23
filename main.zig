@@ -7,21 +7,15 @@ const page = @embedFile("web/index.html");
 const face_c = @embedFile("face/face.c");
 const face_ld = @embedFile("face/face.ld");
 const so_path = "dyn/dynamic_app/watchface/installer/wf_50145.so";
+const image_dir = "dyn/dynamic_app/watchface/wf_50145/ezip";
 const Crc = std.hash.crc.@"CRC-32/MPEG-2";
 
-const Element = struct { type: u8, x: u16, y: u16, w: u16, h: u16, color: []const u8, radius: u16 };
-const Design = struct { background: []const u8, elements: []const Element };
+const Element = struct { type: u8, source: u8 = 0, x: i16, y: i16, a: i16 = 0, b: i16 = 0, c: i16 = 0, d: i16 = 0, img: u16 = 0, color: []const u8 = "#ffffff", track: []const u8 = "#000000" };
+/// `images` are base64 LVGL v7 raw images (4-byte header + pixels), drawn by the web page.
+const Design = struct { background: []const u8, images: []const []const u8, elements: []const Element };
 
 /// Only what face.c declares. Anything else (a compiler-inserted memcpy...) may be missing on the watch.
-const allowed = [_][]const u8{
-    "rt_malloc",              "rt_free",                       "dlmodule_set_res_mng",        "dlmodule_get_res_mng",
-    "dlmodule_find",          "lv_i18n_lang_pack",             "lv_ext_res_mng_builtin_init", "lv_ext_res_mng_builtin_destroy",
-    "lv_ext_get_locale",      "lv_ext_set_locale",             "app_clock_register",          "service_get_current_time",
-    "lv_obj_create",          "lv_obj_set_pos",                "lv_obj_set_size",             "lv_obj_set_click",
-    "lv_obj_set_drag_parent", "lv_obj_set_parent_event",       "lv_page_glue_obj",            "lv_label_create",
-    "lv_label_set_text_fmt",  "_lv_obj_set_style_local_color", "_lv_obj_set_style_local_opa", "_lv_obj_set_style_local_int",
-    "lv_task_create",         "lv_task_del",
-};
+const allowed = [_][]const u8{ "rt_malloc", "rt_free", "dlmodule_set_res_mng", "dlmodule_get_res_mng", "dlmodule_find", "lv_ext_res_mng_builtin_init", "lv_ext_res_mng_builtin_destroy", "lv_ext_get_locale", "lv_ext_set_locale", "app_clock_register", "service_get_current_time", "app_db_get_rt_data", "mbr_gui_cal_steps_goal_perent", "mbr_gui_cal_calories_goal_perent", "mbr_data_share_get_rt_weather_data", "mbr_data_share_get_rt_weather_valid", "lv_obj_create", "lv_obj_set_pos", "lv_obj_set_size", "lv_obj_set_click", "lv_obj_set_drag_parent", "lv_obj_set_parent_event", "lv_page_glue_obj", "lv_img_create", "lv_img_set_src", "lv_img_set_pivot", "lv_img_set_angle", "lv_arc_create", "lv_arc_set_rotation", "lv_arc_set_bg_angles", "lv_arc_set_angles", "_lv_obj_set_style_local_color", "_lv_obj_set_style_local_opa", "_lv_obj_set_style_local_int", "lv_task_create", "lv_task_del", "lv_i18n_lang_pack" };
 
 fn rgb565(s: []const u8) !u16 {
     if (s.len != 7 or s[0] != '#') return error.BadColor;
@@ -30,23 +24,55 @@ fn rgb565(s: []const u8) !u16 {
     return @intCast((v >> 8 & 0xf800) | (v >> 5 & 0x07e0) | (v >> 3 & 0x001f));
 }
 
+/// Decodes one image and checks that header and pixel count agree.
+fn image(a: std.mem.Allocator, b64: []const u8) ![]u8 {
+    const dec = std.base64.standard.Decoder;
+    const out = try a.alloc(u8, try dec.calcSizeForSlice(b64) + 4);
+    const n = out.len - 4;
+    try dec.decode(out[0..n], b64);
+    if (n < 4) return error.BadImage;
+    const h = std.mem.readInt(u32, out[0..4], .little);
+    const cf = h & 0x3ff;
+    const w: usize = h >> 10 & 0x7ff;
+    const ht: usize = h >> 21;
+    if ((cf != 4 and cf != 5) or w < 1 or w > 360 or ht < 1 or ht > 360) return error.BadImage;
+    if (n != 4 + w * ht * @as(usize, if (cf == 5) 3 else 2)) return error.BadImage;
+    std.mem.writeInt(u32, out[n..][0..4], Crc.hash(out[0..n]), .little);
+    return out;
+}
+
 /// Generates layout.h. Only numbers reach the C source, so web input cannot inject code.
 fn header(a: std.mem.Allocator, d: Design) ![]u8 {
     if (d.elements.len < 1 or d.elements.len > 40) return error.NeedOneToFortyElements;
+    if (d.images.len > 400) return error.TooManyImages;
     var out: Io.Writer.Allocating = .init(a);
     const w = &out.writer;
     try w.print("#define BG {d}\n#define N {d}\nstatic const el_t EL[N] = {{\n", .{ try rgb565(d.background), d.elements.len });
-    var digits = @as([5]bool, @splat(false));
     for (d.elements) |e| {
-        if (e.type > 5 or e.x > 359 or e.y > 359 or e.w < 1 or e.w > 360 or e.h < 1 or e.h > 360 or e.radius > 180)
-            return error.ElementOutOfRange;
-        if (e.type >= 1 and e.type <= 4) {
-            if (digits[e.type] or e.w < 10 or e.h < 20) return error.DigitTwiceOrTooSmall;
-            digits[e.type] = true;
-        }
-        try w.print("  {{{d}, {d}, {d}, {d}, {d}, {d}, {d}}},\n", .{ e.type, e.x, e.y, e.w, e.h, try rgb565(e.color), e.radius });
+        if (e.type > 5 or e.source > 13 or e.x < -360 or e.x > 720 or e.y < -360 or e.y > 720) return error.ElementOutOfRange;
+        // images used per type: image 1, anim a, number 12, weekday 7, hand 1, ring 0
+        const used: usize = switch (e.type) {
+            1 => blk: {
+                if (e.a < 1 or e.a > 24 or e.b < 50) return error.BadAnimation;
+                break :blk @intCast(e.a);
+            },
+            2 => blk: {
+                if (e.a < 1 or e.a > 6) return error.BadDigitCount;
+                break :blk 12;
+            },
+            3 => 7,
+            5 => blk: {
+                if (e.a < 5 or e.a > 180 or e.b < 1 or e.b > e.a or e.c < 0 or e.c > 359 or e.d < 1 or e.d > 360) return error.BadRing;
+                break :blk 0;
+            },
+            else => 1,
+        };
+        if (e.img + used > d.images.len) return error.MissingImage;
+        try w.print("  {{{d}, {d}, {d}, {d}, {d}, {d}, {d}, {d}, {d}, {d}, {d}}},\n", .{ e.type, e.source, e.x, e.y, e.a, e.b, e.c, e.d, e.img, try rgb565(e.color), try rgb565(e.track) });
     }
-    try w.writeAll("};\n");
+    try w.writeAll("};\nstatic const char *const IMG[] = {\n");
+    for (0..d.images.len) |i| try w.print("  DIR \"u{d}.bin\",\n", .{i});
+    try w.writeAll("  \"\"};\n");
     return out.written();
 }
 
@@ -145,9 +171,20 @@ fn build(a: std.mem.Allocator, io: Io, base: []const u8, d: Design) ![]u8 {
     defer dir.close(io);
     try dir.createDirPath(io, std.fs.path.dirname(so_path).?);
     try dir.writeFile(io, .{ .sub_path = so_path, .data = so });
+    try dir.createDirPath(io, image_dir);
+    var args: std.ArrayList([]const u8) = .empty;
+    try args.appendSlice(a, &.{ "zip", "-q", "out.zip", so_path });
+    var total: usize = 0;
+    for (d.images, 0..) |b64, i| {
+        total += b64.len / 4 * 3;
+        if (total > 4 << 20) return error.ImagesTooLarge;
+        const path = try std.fmt.allocPrint(a, image_dir ++ "/u{d}.bin", .{i});
+        try dir.writeFile(io, .{ .sub_path = path, .data = try image(a, b64) });
+        try args.append(a, path);
+    }
     const zip = try cwd.readFileAlloc(io, base, a, .limited(8 << 20));
     try dir.writeFile(io, .{ .sub_path = "out.zip", .data = zip });
-    _ = try run(a, io, tmp, &.{ "zip", "-q", "out.zip", so_path });
+    _ = try run(a, io, tmp, args.items);
     return dir.readFileAlloc(io, "out.zip", a, .limited(8 << 20));
 }
 
@@ -251,7 +288,7 @@ fn handle(gpa: std.mem.Allocator, io: Io, stream: Io.net.Stream, base: []const u
         return req.respond("expected application/json", .{ .status = .unsupported_media_type, .keep_alive = false });
 
     var body_buf: [4096]u8 = undefined;
-    const body = try (try req.readerExpectContinue(&body_buf)).allocRemaining(a, .limited(64 << 10));
+    const body = try (try req.readerExpectContinue(&body_buf)).allocRemaining(a, .limited(12 << 20));
     const zip = buildJson(a, io, base, body) catch |err|
         return req.respond(@errorName(err), .{ .status = .bad_request, .keep_alive = false });
     try req.respond(zip, .{ .keep_alive = false, .extra_headers = &.{
@@ -279,18 +316,26 @@ pub fn main(init: std.process.Init) !void {
     }
 }
 
-test "builds a face from the default design" {
+test "builds a face with every element type" {
     try std.testing.expectEqual(@as(u32, 0x0376e6e7), Crc.hash("123456789"));
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    // the default design lives in the web page
-    var parts = std.mem.splitSequence(u8, page, "id=\"default\">");
-    _ = parts.first();
-    const json = std.mem.sliceTo(parts.next().?, '<');
-    const d = try std.json.parseFromSliceLeaky(Design, a, json, .{});
+    // 1x1 true-colour-alpha image
+    const px = "BQQgAP//fw==";
+    const d: Design = .{ .background = "#000000", .images = &@as([12][]const u8, @splat(px)), .elements = &.{
+        .{ .type = 0, .x = 0, .y = 0 },
+        .{ .type = 1, .x = 0, .y = 0, .a = 3, .b = 100 },
+        .{ .type = 2, .source = 5, .x = 0, .y = 0, .a = 5, .c = 10 },
+        .{ .type = 3, .x = 0, .y = 0 },
+        .{ .type = 4, .source = 2, .x = 0, .y = 0 },
+        .{ .type = 5, .source = 9, .x = 180, .y = 180, .a = 170, .b = 8, .c = 270, .d = 360 },
+    } };
     const so = try compile(a, std.testing.io, ".zig-cache/face-test", d);
     try std.testing.expectEqualSlices(u8, "\x7fELF", so[0..4]);
+    try std.testing.expectEqual(@as(usize, 11), (try image(a, px)).len);
+    try std.testing.expectError(error.BadImage, image(a, "BQQgAP//"));
     try std.testing.expect(validId("15413_1") and !validId("../etc") and !validId(""));
-    try std.testing.expectError(error.BadColor, header(a, .{ .background = "1;x()", .elements = d.elements }));
+    try std.testing.expectError(error.BadColor, header(a, .{ .background = "1;x()", .images = d.images, .elements = d.elements }));
+    try std.testing.expectError(error.MissingImage, header(a, .{ .background = "#000000", .images = &.{}, .elements = d.elements }));
 }
