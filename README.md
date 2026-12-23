@@ -2,6 +2,13 @@
 
 Documentation: https://app.notion.com/p/43ff4a116e8e81228a47c23f8ef45718
 
+## Showcase
+
+Two custom faces built with this project for Mibro Watch Lite 3 and installed
+on a real watch. The images are editor renders, not photos.
+
+![A dot-matrix face with grey line art, and a dot-matrix face with an hour hand and step count](docs/showcase/faces.png)
+
 ## Disclaimer
 
 This is a research and educational project. It is not affiliated with, endorsed by or supported by Mibro, SiFli or any other vendor.
