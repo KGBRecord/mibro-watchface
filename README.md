@@ -1,14 +1,5 @@
 # mibro-watchface
 
-Documentation: https://app.notion.com/p/43ff4a116e8e81228a47c23f8ef45718
-
-## Showcase
-
-Custom faces built with this project for Mibro Watch Lite 3 and installed on a
-real watch. The images are editor renders, not photos.
-
-![Four custom faces: two dot-matrix faces and a minimal dial in light and dark](docs/showcase/faces.png)
-
 ## Disclaimer
 
 This is a research and educational project. It is not affiliated with, endorsed by or supported by Mibro, SiFli or any other vendor.
@@ -18,6 +9,16 @@ It builds native code that runs on a watch, using an interface inferred from sto
 You use it entirely at your own risk. To the maximum extent permitted by law, the authors and contributors accept no liability, legal or otherwise, for any damage, loss or claim arising from using this project to modify or interfere with a device. You are responsible for complying with the laws, licenses and terms of service that apply to you.
 
 Vendor files (firmware, stock watch faces, dumps and SiFli tools) are not included, not provided and not covered by the license. Obtain your own from a device and account you own; do not ask for them here.
+
+Documentation: https://app.notion.com/p/43ff4a116e8e81228a47c23f8ef45718
+
+## Showcase
+
+Custom faces built with this project for Mibro Watch Lite 3. The images are
+editor renders with sample data, not photos, and not every face has been tried
+on a watch.
+
+![Seventeen custom watch faces, numbered and named](docs/showcase/faces.png)
 
 ## License
 
