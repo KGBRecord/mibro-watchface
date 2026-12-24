@@ -166,7 +166,10 @@ static void draw(int force) {
     for (int i = 0; i < N; i++) {
         const el_t *e = &EL[i];
         int v;
-        if (e->type == IMAGE) continue;
+        if (e->type == IMAGE) {  // d: pixels the picture climbs over an hour
+            if (e->d) lv_obj_set_pos(obj[i][0], e->x, e->y - e->d * t[5] / 59);
+            continue;
+        }
         if (e->type == ANIM) v = (t[6] * 1000 + ms) / e->b % e->a;
         else if (e->type == WEEKDAY) v = e->a == 12 ? (t[2] + 11) % 12 : e->a == 2 ? t[4] >= 12 : t[10] % 7;  // 12 pictures: month, 2: AM/PM
         else if (e->type == HAND && e->source == HOUR) v = t[4] % 12 * 300 + t[5] * 5;  // 0.1 degree units

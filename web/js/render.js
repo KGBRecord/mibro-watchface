@@ -100,7 +100,7 @@ function paint(g, d, now = new Date()) {
         g.strokeStyle = color; g.lineWidth = e.width; g.lineCap = 'round'; g.beginPath();
         g.arc(e.x, e.y, Math.max(0, e.radius - e.width / 2), from, from + e.sweep * part * Math.PI / 180); g.stroke();
       }
-    } else g.drawImage(a[0], x, y);
+    } else g.drawImage(a[0], x, y - Math.trunc((e.rise || 0) * now.getMinutes() / 59));
   }
 }
 function draw() {
