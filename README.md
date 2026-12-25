@@ -18,7 +18,12 @@ Custom faces built with this project for Mibro Watch Lite 3. The images are
 editor renders with sample data, not photos, and not every face has been tried
 on a watch.
 
-![Seventeen custom watch faces, numbered and named](docs/showcase/faces.png)
+![Twenty-five custom watch faces, numbered and named](docs/showcase/faces.png)
+
+Most of these are recreations of designs seen elsewhere, including faces by
+Max's Watchfaces. Rights to the designs and artwork stay with their authors. The
+showcase image is not covered by the MIT license; open an issue to have a face
+removed.
 
 ## License
 
