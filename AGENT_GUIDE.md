@@ -28,7 +28,7 @@ Not available: year, calendar events, notifications, tap actions. Say so
 instead of faking them; static text is fine when the owner knows.
 
 Limits: 360 x 360 round screen, 40 elements, 4 MB of pictures. The API is in
-`tools/facekit.zig`; `examples/` shows every element in use.
+`tools/facekit.zig`; `examples/hello/face.zig` is the starting point.
 
 ## Setup
 
@@ -37,7 +37,8 @@ zig build
 npm install
 ```
 
-Needs Zig 0.17.1 (`ZIG` overrides the path), Google Chrome, and for installing: `adb`, the Mibro Fit app and a paired
+Needs Zig 0.17.1 (`ZIG` overrides the path), Google Chrome, and for installing:
+`adb`, the Mibro Fit app and a paired
 watch.
 
 ## Where things go
