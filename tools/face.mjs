@@ -1,5 +1,5 @@
 // node tools/face.mjs [--time 2026-01-05T10:09:30] faces/<name> [more...]
-// Runs face.py, renders preview.png with the editor's own renderer and builds the dial zip.
+// Runs face.zig, renders preview.png with the editor's own renderer and builds the dial zip.
 import { chromium } from 'playwright-core';
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
@@ -14,9 +14,11 @@ if (!args.length || Number.isNaN(Date.parse(time))) {
   console.error('usage: node tools/face.mjs [--time ISO] faces/<name>...');
   process.exit(2);
 }
-const venv = join(root, '../dump/tools/venv/bin/python');
-const python = process.env.FACE_PYTHON || (existsSync(venv) ? venv : 'python3');
-const env = { ...process.env, PYTHONPATH: join(root, 'tools') };
+const zvm = join(process.env.HOME || '', '.zvm/bin/zig');
+const zig = process.env.ZIG || (existsSync(zvm) ? zvm : 'zig');
+// face.zig imports tools/facekit.zig as "facekit" and writes face.json into its own directory
+const draw = dir => execFileSync(zig, ['run', '--dep', 'facekit', `-Mroot=${join(dir, 'face.zig')}`,
+  `-Mfacekit=${join(root, 'tools/facekit.zig')}`, '--', dir], { cwd: root, stdio: 'inherit' });
 
 const up = () => fetch(url).then(r => r.ok, () => false);
 let server;
@@ -34,7 +36,7 @@ try {
     const dir = resolve(arg);
     const page = await browser.newPage();
     try {
-      if (existsSync(join(dir, 'face.py'))) execFileSync(python, [join(dir, 'face.py')], { env, stdio: 'inherit' });
+      if (existsSync(join(dir, 'face.zig'))) draw(dir);
       await page.goto(url);
       const chooser = page.waitForEvent('filechooser');
       await page.click('#open');
@@ -73,7 +75,7 @@ try {
       }
       return c.toDataURL();
     }, sheet);
-    writeFileSync(join(root, 'faces/preview-all.png'), Buffer.from(png.split(',')[1], 'base64'));
+    writeFileSync(join(resolve(args[0]), '../preview-all.png'), Buffer.from(png.split(',')[1], 'base64'));
   }
 } finally {
   await browser.close();

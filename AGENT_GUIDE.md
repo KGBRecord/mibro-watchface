@@ -9,7 +9,7 @@ picture; you deliver a preview, a dial zip and, after approval, the install.
 |---|---|---|---|
 | 1. Look | Read the reference picture. List every element with position, size and colour. Straighten a tilted photo first | element list | none |
 | 2. Sort | Decide per element: live data or static art | table of both | none |
-| 3. Write | Copy `examples/hello/face.py` to `faces/<name>/face.py` | script | none |
+| 3. Write | Copy `examples/hello/face.zig` to `faces/<name>/face.zig` | source | none |
 | 4. Build | `node tools/face.mjs faces/<name>` | `face.json`, `preview.png`, zip | none |
 | 5. Review | Open `preview.png`. Fix overlaps, clipping, off-centre and uneven spacing, rebuild. Check another time with `--time` | clean preview | none |
 | 6. Show | Give the owner the preview and say what is static, mock or different from the reference | message | **owner approves** |
@@ -28,17 +28,16 @@ Not available: year, calendar events, notifications, tap actions. Say so
 instead of faking them; static text is fine when the owner knows.
 
 Limits: 360 x 360 round screen, 40 elements, 4 MB of pictures. The API is in
-`tools/facekit.py`.
+`tools/facekit.zig`; `examples/` shows every element in use.
 
 ## Setup
 
 ```
 zig build
 npm install
-pip install -r tools/requirements.txt
 ```
 
-Needs Google Chrome, and for installing: `adb`, the Mibro Fit app and a paired
+Needs Zig 0.17.1 (`ZIG` overrides the path), Google Chrome, and for installing: `adb`, the Mibro Fit app and a paired
 watch.
 
 ## Where things go
