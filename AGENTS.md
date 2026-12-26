@@ -2,6 +2,8 @@
 
 Web designer for Mibro Watch Lite 3 watch faces. Zig server, one HTML page, C face code.
 
+**Making or changing a face? Follow `AGENT_GUIDE.md`.**
+
 ## Map
 
 ```
@@ -10,7 +12,9 @@ src/       Zig server: main.zig, server.zig (routes), face.zig (compile + zip),
 face/      C runtime that runs on the watch, and its linker script
 web/       designer: index.html, styles.css, js/{dom,model,render,export,
            panels,presets,editor,dialogs,app}.js (classic scripts, loaded in that order)
-tools/     import_face.py (stock face to layers), emulator.py (ARM emulation)
+tools/     facekit.py (face scripts), face.mjs (preview and zip), install.py (watch),
+           import_face.py (stock face to layers), emulator.py (ARM emulation)
+examples/  original face scripts; faces/ (ignored) holds the owner's faces
 scripts/   deploy.sh (push a built zip to the Android phone)
 docs/      abi.md, the inferred face ABI
 ```

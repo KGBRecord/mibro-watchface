@@ -5,3 +5,8 @@ zig-out/
 *.so
 *.o
 __pycache__/
+node_modules/
+faces/
+examples/*/face.json
+examples/*/preview.png
+examples/*/*.zip
