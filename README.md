@@ -22,9 +22,9 @@ on a watch.
 
 Most of these are recreations of designs seen elsewhere, including faces by
 Max's Watchfaces. Rights to the designs and artwork stay with their authors. The
-showcase image is not covered by the MIT license; open an issue to have a face
+showcase image is not covered by the license; open an issue to have a face
 removed.
 
 ## License
 
-[MIT](LICENSE)
+[PolyForm Noncommercial 1.0.0](LICENSE): noncommercial use only.
